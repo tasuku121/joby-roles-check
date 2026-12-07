@@ -217,6 +217,11 @@
       ok(/if \(root\.top !== root\.self\) \{[^}]*return; \}/.test(ctx.src['js/app.js']), 'app.js の頭で止める');
       ok(/frame-src 'none'/.test(ctx.src['index.html']), 'CSP frame-src');
     });
+    test('ブラウザの自動翻訳がかからない（役職名や条件を言い換えさせない）', () => {
+      const h = ctx.src['index.html'];
+      ok(/<html [^>]*translate="no"/.test(h), 'html translate="no"');
+      ok(/<meta name="google" content="notranslate">/.test(h), 'meta notranslate');
+    });
     // 公開用の保管庫には hr-eval が無い。そのときは比べずに通す（元のリポジトリでは必ず比べる）
     test('vault.js・xlsx.js は hr-eval と同じ中身（hr-eval がある所だけ）', () => {
       if (!ctx.hrEval) { ok(!ctx.mustCompare, 'hr-eval の部品が読めない'); return; }
