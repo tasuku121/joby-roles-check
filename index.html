@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vị trí và vai trò</title>
+<meta name="theme-color" content="#ff6f61">
+<!-- 外部への通信を禁止（データを外へ送れない）。読み込めるのは同じ場所のファイルだけ -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'self'; manifest-src 'self'">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon.svg">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header id="top" class="top"></header>
+<main id="main" class="wrap"></main>
+<footer id="foot" class="foot"></footer>
+<nav id="nav" class="nav"></nav>
+<dialog id="ask" class="ask"><form method="dialog"><p id="askText"></p><div class="row"><button class="b" value="ok" id="askOk">OK</button><button class="b ghost" value="cancel" id="askCancel">Cancel</button></div></form></dialog>
+<dialog id="askPw" class="ask"><form method="dialog"><p id="askPwText"></p><input type="password" id="askPwInput" autocomplete="current-password"><div class="row"><button class="b" value="ok" id="askPwOk">OK</button><button class="b ghost" value="cancel" id="askPwCancel">Cancel</button></div></form></dialog>
+<!-- 読み込み順＝依存順。vault.js と xlsx.js は apps/hr-eval/js/ と同じ中身（tests で確かめる） -->
+<script src="js/ladder.js"></script>
+<script src="js/model.js"></script>
+<script src="js/vault.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/xlsx.js"></script>
+<script src="js/app.js"></script>
+<script>
+// アプリとしてインストール・オフライン起動（http/https で配信したときだけ）
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

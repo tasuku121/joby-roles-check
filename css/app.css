@@ -1,0 +1,138 @@
+/* スマホ優先。美容室向けの「ポップでレトロ」な見た目
+ * クリーム地＋コーラル・ピンク・からし色・ミント・ラベンダー。太い縁取りと、ずらした影（シール風）。
+ * 文字はこげ茶に近い紫（--ink）。明るい色の上でも読めるよう、色の上の文字は白にしない。 */
+:root {
+  --bg: #fff3e2; --panel: #fffdf8; --ink: #3a2a3e; --muted: #75626c; --line: #3a2a3e; --soft: #f1dfd0;
+  --coral: #ff6f61; --pink: #ffb3c7; --pinkbg: #ffe3ea; --mustard: #ffc94a; --mustardbg: #ffefc2;
+  --mint: #7ed3b2; --mintbg: #d9f4e8; --lilac: #c3b1ec; --teal: #1f7a6f; --warn: #b8283f; --warnbg: #ffdfe3;
+  --body: "M PLUS Rounded 1c", "Hiragino Maru Gothic ProN", "Nunito", "Quicksand", "Arial Rounded MT Bold", "Noto Sans JP", "Noto Sans", "Hiragino Sans", "Yu Gothic UI", system-ui, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --shadow: 4px 4px 0 var(--ink); --shadow-s: 3px 3px 0 var(--ink);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 15px/1.65 var(--body); padding-bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+  background-color: var(--bg); background-image: radial-gradient(rgba(255, 111, 97, .16) 1.6px, transparent 1.7px); background-size: 18px 18px; }
+button, input, select { font: inherit; color: inherit; }
+
+/* 上の帯 */
+.top { position: sticky; top: 0; z-index: 5; background: var(--coral); color: var(--ink); display: flex; gap: 8px; align-items: center; justify-content: space-between;
+  border-bottom: 3px solid var(--ink);
+  padding: calc(8px + env(safe-area-inset-top, 0px)) max(14px, env(safe-area-inset-right, 0px)) 8px max(14px, env(safe-area-inset-left, 0px)); }
+.brand { display: grid; line-height: 1.25; }
+.brand b { font-size: 17px; font-weight: 800; letter-spacing: .02em; }
+.brand b::before { content: "✦ "; color: var(--mustard); -webkit-text-stroke: .6px var(--ink); }
+.brand .small { font-weight: 700; letter-spacing: .08em; }
+.langs { display: flex; gap: 5px; }
+.lang { background: var(--panel); border: 2px solid var(--ink); border-radius: 999px; padding: 2px 10px; min-height: 34px; font-size: 13px; font-weight: 700; cursor: pointer; }
+.lang.on { background: var(--mustard); box-shadow: 2px 2px 0 var(--ink); }
+
+.wrap { max-width: 720px; margin: 0 auto; padding: 14px max(14px, env(safe-area-inset-left, 0px)); display: grid; gap: 14px; }
+.foot { max-width: 720px; margin: 0 auto; padding: 0 16px 16px; color: var(--muted); font-size: 12px; }
+
+/* カード（シール風） */
+.card { background: var(--panel); border: 2px solid var(--ink); border-radius: 18px; padding: 14px 16px; min-width: 0; box-shadow: var(--shadow); }
+h2 { font-size: 19px; font-weight: 800; margin: 0 0 8px; letter-spacing: .01em; }
+h3 { font-size: 14px; font-weight: 800; margin: 14px 0 6px; display: table; padding: 0 4px; background: linear-gradient(transparent 58%, var(--mustard) 58%); }
+p { margin: 6px 0; }
+.muted { color: var(--muted); } .small { font-size: 12.5px; }
+.ok { color: var(--teal); font-weight: 800; }
+.head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; flex-wrap: wrap; }
+.head h2 { margin: 0; }
+.note { background: var(--mustardbg); border: 2px dashed var(--ink); border-radius: 12px; padding: 8px 12px; font-size: 13px; }
+.okbox { background: var(--mintbg); border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; font-weight: 800; }
+.okbox::before { content: "★ "; color: var(--coral); }
+.msg { display: none; border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; background: var(--mintbg); font-weight: 700; box-shadow: var(--shadow-s); }
+.msg.show { display: block; } .msg.ng { background: var(--warnbg); color: var(--warn); }
+
+/* ボタン（指で押しやすい高さ・押すと沈む） */
+.b { background: var(--mustard); color: var(--ink); border: 2px solid var(--ink); border-radius: 999px; padding: 8px 18px; min-height: 46px; cursor: pointer; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; box-shadow: var(--shadow-s); transition: transform .06s, box-shadow .06s; }
+.b:active { transform: translate(3px, 3px); box-shadow: 0 0 0 var(--ink); }
+.b.ghost { background: var(--panel); }
+.b.danger { background: var(--panel); color: var(--warn); border-color: var(--warn); box-shadow: 3px 3px 0 var(--warn); }
+.b.big { width: 100%; font-size: 17px; margin-top: 10px; background: var(--coral); }
+.b:disabled { opacity: .6; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.stack { display: grid; gap: 12px; }
+.stack label { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
+.stack input, .stack select, .ask input { min-height: 46px; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; width: 100%; }
+.file { cursor: pointer; }
+
+/* 段の番号（段ごとに色を変える） */
+.lv { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; font-weight: 800; color: var(--ink); flex: none; font-size: 15px; border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.lv1 { background: var(--pink); } .lv2 { background: var(--lilac); } .lv3 { background: var(--mint); } .lv4 { background: var(--mustard); } .lv5 { background: var(--coral); }
+.lvhead { display: flex; gap: 10px; align-items: center; margin: 2px 0 6px; }
+.lvname { font-size: 20px; font-weight: 800; }
+.level { border-radius: 22px; }
+.guide { color: var(--muted); font-size: 13px; }
+.comm { display: inline-block; background: var(--pinkbg); border: 2px solid var(--ink); border-radius: 999px; padding: 1px 12px; font-size: 12.5px; font-weight: 800; margin: 2px 0; }
+.comm::before { content: "♥ "; color: var(--coral); }
+.duties, .common, .left, .done { margin: 4px 0; padding-left: 20px; }
+.duties li, .common li { margin: 3px 0; }
+.duties li::marker { content: "✿ "; color: var(--coral); }
+.left { list-style: none; padding-left: 0; } .left li { padding: 7px 0; border-bottom: 2px dotted var(--soft); }
+.done { list-style: none; padding-left: 0; color: var(--teal); font-weight: 700; }
+
+/* 段と段の間（上がる条件） */
+.step { display: grid; grid-template-columns: 30px 1fr; gap: 8px; align-items: start; margin: -4px 0; padding: 0 6px; }
+.arrow { color: var(--coral); font-size: 22px; text-align: center; line-height: 1; padding-top: 10px; -webkit-text-stroke: 1px var(--ink); }
+.stepbody { background: var(--mustardbg); border: 2px dashed var(--ink); border-radius: 14px; padding: 10px 12px; font-size: 13.5px; }
+.kv { display: grid; grid-template-columns: 9em 1fr; gap: 8px; margin-top: 4px; }
+.kv > span:first-child { color: var(--muted); font-weight: 700; }
+
+/* スタッフを選ぶ */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; border: 2px solid var(--ink); background: var(--panel); border-radius: 999px; padding: 3px 14px 3px 3px; min-height: 42px; cursor: pointer; font-weight: 700; }
+.chip .lv { width: 30px; height: 30px; font-size: 13px; box-shadow: none; }
+.chip.on { background: var(--pink); box-shadow: var(--shadow-s); }
+
+/* チェック表の1行（押すと合格） */
+.checks { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 8px; }
+.tick { width: 100%; display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; text-align: left; border: 2px solid var(--ink); background: #fff; border-radius: 14px; padding: 10px 12px; min-height: 54px; cursor: pointer; }
+.tick .box { width: 30px; height: 30px; border: 2px solid var(--ink); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; background: var(--panel); }
+.tick .st { font-size: 12px; color: var(--muted); white-space: nowrap; font-weight: 700; }
+.tick.on { background: var(--mintbg); box-shadow: var(--shadow-s); }
+.tick.on .box { background: var(--mint); }
+.tick.on .st { color: var(--teal); }
+.tick.static { cursor: default; }
+
+/* 進み具合（しま模様） */
+.bar { height: 16px; background: #fff; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; margin: 8px 0 2px; }
+.bar span { display: block; height: 100%; background: repeating-linear-gradient(-45deg, var(--coral) 0 8px, #ff8f84 8px 16px); border-right: 2px solid var(--ink); }
+
+/* 下のタブ */
+.nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--panel); border-top: 3px solid var(--ink); padding: 6px 6px calc(6px + env(safe-area-inset-bottom, 0px)); }
+.tab { background: none; border: 2px solid transparent; border-radius: 14px; padding: 4px 2px 6px; min-height: 56px; display: grid; justify-items: center; gap: 1px; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.tab span { font-size: 19px; line-height: 1.2; }
+.tab.on { color: var(--ink); background: var(--pink); border-color: var(--ink); }
+.nav.n3 { grid-template-columns: repeat(3, 1fr); } .nav.n1 { grid-template-columns: 1fr; }
+.nav.n1 .tab.on { background: var(--mustard); }
+
+.ask { border: 2px solid var(--ink); border-radius: 18px; padding: 18px; max-width: min(420px, 92vw); background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+.ask::backdrop { background: rgba(58, 42, 62, .45); }
+details summary { cursor: pointer; color: var(--warn); font-weight: 700; margin-top: 10px; }
+:focus-visible { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+/* 日本語は文節の途中で折り返さない（Chrome 119 以降。ほかのブラウザは通常の折り返し） */
+:lang(ja) body, :lang(ja) .card, :lang(ja) .step { word-break: auto-phrase; line-break: strict; }
+
+/* 使い方を選ぶ */
+.choose { display: grid; gap: 12px; margin-top: 10px; }
+.pick { display: grid; gap: 4px; text-align: left; border: 2px solid var(--ink); background: var(--pinkbg); border-radius: 18px; padding: 14px 16px; cursor: pointer; box-shadow: var(--shadow-s); }
+.pick + .pick { background: var(--mintbg); }
+.pick b { font-size: 17px; font-weight: 800; } .pick span { font-size: 13px; color: var(--muted); }
+.pick:active { transform: translate(3px, 3px); box-shadow: none; }
+
+/* 本人コード（読み上げ・打ち込みやすく） */
+.code { font: 800 26px/1.3 var(--mono); letter-spacing: .06em; background: var(--mustardbg); border: 2px dashed var(--ink); border-radius: 14px; padding: 12px; text-align: center; margin: 6px 0; user-select: all; white-space: nowrap; overflow-x: auto; }
+#cardIn { font: 800 20px var(--mono); letter-spacing: .05em; text-transform: uppercase; }
+
+/* 催促 */
+.note.warn { background: var(--pinkbg); border-style: solid; }
+.warntext { color: var(--warn); font-weight: 800; }
+.linkbtn { background: none; border: 0; color: var(--warn); text-decoration: underline; font-weight: 800; cursor: pointer; padding: 0 4px; min-height: 32px; }
+.row.tight { margin-top: 0; }
+
+@media (prefers-reduced-motion: reduce) { .b, .pick { transition: none; } }
+.nw { white-space: nowrap; }

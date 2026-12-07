@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>テスト：役職と役割</title>
+<style>body{font:14px/1.6 system-ui,sans-serif;margin:16px}pre{white-space:pre-wrap}.FAIL{color:#a61b1b;font-weight:700}#sum{font-size:18px;font-weight:700}</style></head>
+<body>
+<h1>テスト：役職と役割</h1>
+<p>元のリポジトリでは、一番上のフォルダを配信して開く（hr-eval の部品と比べるため）。公開用の保管庫では、そのまま開く。</p>
+<p id="sum">実行中…</p><pre id="out"></pre>
+<script src="../js/ladder.js"></script>
+<script src="../js/model.js"></script>
+<script src="../js/vault.js"></script>
+<script src="../js/i18n.js"></script>
+<script src="../js/xlsx.js"></script>
+<script src="checks.js"></script>
+<script>
+(async () => {
+  const get = p => fetch(p, { cache: 'no-store' }).then(r => r.ok ? r.text() : null).catch(() => null);
+  const files = ['js/app.js', 'js/model.js', 'js/ladder.js', 'js/i18n.js', 'js/vault.js', 'js/xlsx.js', 'sw.js', 'index.html'];
+  const src = {}; for (const f of files) src[f] = await get('../' + f);
+  const hv = await get('../../../../apps/hr-eval/js/vault.js'), hx = await get('../../../../apps/hr-eval/js/xlsx.js');
+  const out = document.getElementById('out');
+  const log = s => { const line = document.createElement('div'); line.textContent = s; if (s.startsWith('FAIL')) line.className = 'FAIL'; out.appendChild(line); };
+  const r = await KS_TESTS.run({ HR: window.HR, src, mustCompare: location.pathname.includes('/projects/ken-salon/roles-app/'), hrEval: hv && hx ? { 'vault.js': hv, 'xlsx.js': hx } : null }, log);
+  document.getElementById('sum').textContent = `${r.pass} / ${r.total} 合格`;
+  window.KS_RESULT = r;
+})();
+</script>
+</body>
+</html>

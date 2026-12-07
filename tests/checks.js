@@ -1,0 +1,242 @@
+/* テスト本体。ブラウザ（tests/run.html）でも Node（node tests/run-node.js）でも同じものを動かす。
+ * ctx = { HR: { ladder, model, i18n, vault, xlsx }, mustCompare: 真なら hr-eval と必ず比べる, src: { 'js/app.js': 本文, ... }, hrEval: { 'vault.js': 本文, 'xlsx.js': 本文 } } */
+(function (root) {
+  'use strict';
+  function checks(ctx) {
+    const { ladder: L, model: M, i18n: I, vault: V, xlsx: X } = ctx.HR;
+    const T = [];
+    const test = (name, fn) => T.push({ name, fn });
+    const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' 期待 ' + JSON.stringify(b) + ' 実際 ' + JSON.stringify(a)); };
+    const ok = (c, m) => { if (!c) throw new Error(m || 'false'); };
+    const full3 = a => Array.isArray(a) && a.length === 3 && a.every(s => typeof s === 'string' && s.trim());
+
+    // 1. 役職の階段：決めた形（5段・店長なし・歩合は段3から）
+    test('役職は5段で、店長の段は無い', () => {
+      eq(L.LEVELS.map(l => l.level), [1, 2, 3, 4, 5]);
+      eq(L.LEVELS.map(l => l.name[0]), ['トレーニー', 'ジュニアアシスタント', 'アシスタント', 'ジュニアスタイリスト', 'スタイリスト']);
+      ok(!JSON.stringify(L).includes('店長'), '店長が残っている');
+    });
+    test('店販の歩合は段3アシスタントから。率や金額は書かない', () => {
+      eq(L.LEVELS.map(l => l.commission), [false, false, true, true, true]);
+      ok(!/\d+\s*%|\d{4,}/.test(JSON.stringify(L.COMMISSION)), '率か金額が入っている');
+    });
+    test('上がる条件：期間の目安と項目と試験', () => {
+      eq(L.STEPS.map(s => s.from), [1, 2, 3, 4]);
+      eq(L.STEPS.map(s => s.months), [6, 6, 12, 12]);
+      for (const s of L.STEPS) ok(s.items.length >= 3 && full3(s.test), 'step ' + s.from);
+      const ids = L.allItems().map(i => i.id); eq(new Set(ids).size, ids.length, '項目のIDが重複');
+      ok(L.STEPS[1].items.some(i => i.id === 's2-product') && L.STEPS[2].items.some(i => i.id === 's3-propose'), '商品の説明・提案が条件に無い');
+      ok(full3(L.NO_SALES_TARGET), '売上は条件にしない旨');
+    });
+    test('役職の言葉は全部3言語ある', () => {
+      for (const l of L.LEVELS) { ok(full3(l.name) && full3(l.guide), 'level ' + l.level); l.duties.forEach(d => ok(full3(d), JSON.stringify(d))); if (l.note) ok(full3(l.note)); }
+      for (const i of L.allItems()) ok(full3(i.t), i.id);
+      L.COMMON.forEach(c => ok(full3(c))); ok(full3(L.COMMISSION));
+    });
+
+    // 2. 画面の言葉：3言語そろっている・使っている言葉が辞書にある
+    test('画面の言葉は全部3言語ある', () => { for (const k of Object.keys(I.D)) ok(full3(I.D[k]), k); eq(I.LANGS, ['ja', 'en', 'vi']); });
+    test('app.js・model.js で使っている言葉が辞書にある', () => {
+      const used = new Set();
+      for (const f of ['js/app.js', 'js/model.js']) for (const m of ctx.src[f].matchAll(/\bt\('([\w.-]+)'/g)) used.add(m[1]);
+      ['pwerr.too-short', 'pwerr.need-letter-digit', 'pwerr.mismatch', 'err.card-format', 'err.card-check', 'err.card-range', 'err.card-old'].forEach(k => used.add(k));
+      const missing = [...used].filter(k => !k.endsWith('.') && !I.D[k]); eq(missing, [], '辞書に無い');
+      ok(used.size > 60, '拾えた数が少なすぎる ' + used.size);
+    });
+    test('差し込み {x} が3言語で同じ', () => {
+      for (const k of Object.keys(I.D)) { const v = I.D[k].map(s => (s.match(/\{\w+\}/g) || []).sort().join()); ok(v[0] === v[1] && v[1] === v[2], k); }
+    });
+
+    // 3. 計算
+    test('期間の月数（満）', () => {
+      eq(M.monthsBetween('2026-06-07', '2026-12-07'), 6);
+      eq(M.monthsBetween('2026-06-08', '2026-12-07'), 5);
+      eq(M.monthsBetween('2025-12-31', '2026-12-30'), 11);
+      eq(M.monthsBetween('2027-01-01', '2026-12-07'), 0);
+    });
+    test('残っていること → そろえば上げられる → 次の段へ', () => {
+      const s = M.newStaff({ name: 'Staff A', level: 2, since: '2026-09-01' });
+      let p = M.progress(s, '2026-12-07');
+      eq([p.next, p.total, p.passedCount, p.monthsLeft, p.ready], [3, 4, 0, 3, false]);
+      for (const it of L.stepFrom(2).items) M.setPassed(s, it.id, true, '2026-12-07');
+      s.evalOk = true; p = M.progress(s, '2026-12-07'); eq([p.skillsOk, p.ready], [true, false], '試験の前');
+      ok(!M.promote(s, '2026-12-07'), 'そろう前に上がった');
+      s.testOk = true; p = M.progress(s, '2026-12-07'); eq([p.ready, p.timeOk], [true, false], '期間の前でも試験とケンさんの判断で上がれる');
+      ok(M.promote(s, '2026-12-07'));
+      eq([s.level, s.since, s.evalOk, s.testOk, s.history], [3, '2026-12-07', false, false, [{ level: 2, date: '2026-12-07', since: '2026-09-01', evalOk: true, testOk: true }]]);
+      eq(M.progress(s, '2026-12-07').passedCount, 0, '次の段の項目は0から');
+    });
+    test('上げたのを取り消すと、上げる前に戻る（7日以内・その後に直していないときだけ）', () => {
+      const mk = () => { const s = M.newStaff({ name: 'Staff G', level: 1, since: '2026-05-01' }); for (const it of L.stepFrom(1).items) M.setPassed(s, it.id, true, '2026-12-01'); s.evalOk = s.testOk = true; ok(M.promote(s, '2026-12-07')); return s; };
+      let s = mk();
+      ok(M.lastPromotion(s, '2026-12-14'), '7日目'); ok(!M.lastPromotion(s, '2026-12-15'), '8日目');
+      ok(M.undoPromote(s, '2026-12-08'));
+      eq([s.level, s.since, s.evalOk, s.testOk, s.history.length, M.progress(s, '2026-12-08').ready], [1, '2026-05-01', true, true, 0, true]);
+      ok(!M.undoPromote(s, '2026-12-08'), '2回は戻せない');
+      s = mk(); s.since = '2026-12-10'; ok(!M.lastPromotion(s, '2026-12-10'), '日付を直した後は取り消さない');
+      s = mk(); s.level = 4; ok(!M.lastPromotion(s, '2026-12-08'), '段を直した後は取り消さない');
+      const n = M.normalize({ staff: [mk()] }); ok(M.undoPromote(n.staff[0], '2026-12-08'), '保存して読み直しても取り消せる');
+    });
+    test('いちばん上の段は、それ以上上がらない', () => {
+      const s = M.newStaff({ name: 'Staff B', level: 5 }); ok(M.progress(s).top); ok(!M.promote(s));
+      eq(M.newStaff({ name: 'x', level: 9 }).level, 5); eq(M.newStaff({ name: 'x', level: 0 }).level, 1);
+    });
+    test('壊れたデータでも読み込める', () => {
+      eq(M.normalize(null), { v: 1, staff: [] });
+      const n = M.normalize({ staff: [null, { name: ' Staff C ', level: '3', since: 'x', passed: { 's3-color': '2026-12-01', bad: 'zzz' }, evalOk: 1, history: [{ level: 2, date: '2026-01-01' }, 5] }] });
+      eq(n.staff.length, 1); eq([n.staff[0].name, n.staff[0].level, n.staff[0].passed, n.staff[0].evalOk, n.staff[0].history.length], ['Staff C', 3, { 's3-color': '2026-12-01' }, true, 1]);
+    });
+
+    // 3b. 本人コード（ケンさんの端末 → スタッフのスマホ）
+    test('本人コード：作って読むと、同じ進み具合になる', () => {
+      for (let lv = 1; lv <= 5; lv++) {
+        const s = M.newStaff({ name: 'Staff E', level: lv, since: '2026-03-15' });
+        const step = L.stepFrom(lv);
+        if (step) step.items.forEach((it, i) => { if (i % 2 === 0) M.setPassed(s, it.id, true, '2026-12-01'); });
+        s.evalOk = lv % 2 === 1; s.testOk = lv === 3;
+        const code = M.encodeCard(s, '2026-12-07');
+        ok(/^K[1-5]-[0-9A-HJKMNP-TV-Z]{3}-[0-9A-HJKMNP-TV-Z]{2}-[0-9A-HJKMNP-TV-Z]{3}-[0-9A-HJKMNP-TV-Z]{2}$/.test(code), code);
+        const c = M.decodeCard(code);
+        eq([c.staff.level, c.staff.since, c.issued, c.staff.evalOk, c.staff.testOk, Object.keys(c.staff.passed).sort()],
+          [lv, '2026-03-15', '2026-12-07', s.evalOk, s.testOk, Object.keys(s.passed).sort()], 'lv' + lv);
+        const a = M.progress(s, '2026-12-07'), b = M.progress(c.staff, '2026-12-07');
+        eq([a.top, a.passedCount, a.monthsLeft, a.ready], [b.top, b.passedCount, b.monthsLeft, b.ready]);
+      }
+    });
+    test('本人コード：名前が入らない・打ち間違いを見つける・読み違えやすい文字を直す', () => {
+      const s = M.newStaff({ name: 'Nguyễn Văn Bé', level: 2, since: '2026-06-01' }); M.setPassed(s, 's2-check', true);
+      const code = M.encodeCard(s, '2026-12-07');
+      ok(!/Nguy|Bé|NGUY/i.test(code)); eq(M.decodeCard(code).staff.name, '');
+      eq(M.decodeCard(' ' + code.toLowerCase().replace(/-/g, ' - ') + ' ').code, code, '小文字・空白');
+      eq(M.decodeCard(code.replace(/-/g, '')).code, code, 'ハイフンなし');
+      const swap = code.replace(/0/g, 'O').replace(/1/g, 'I'); eq(M.decodeCard(swap).code, code, 'O と I');
+      let caught = 0;
+      for (let i = 1; i < code.length; i++) {
+        if (code[i] === '-') continue;
+        for (const ch of '0123456789ABCDEFGHJKMNPQRSTVWXYZ') {
+          if (ch === code[i]) continue;
+          const bad = code.slice(0, i) + ch + code.slice(i + 1);
+          try { M.decodeCard(bad); } catch (e) { caught++; continue; }
+        }
+      }
+      const total = code.replace(/-/g, '').length - 1;
+      ok(caught / (total * 31) > 0.98, '1文字の打ち間違いを見逃しすぎ ' + caught + '/' + total * 31);
+      for (const bad of ['', 'K9-000-00-000-00', 'hello', 'K3-6B7-1F']) { let e = null; try { M.decodeCard(bad); } catch (x) { e = x.message; } ok(/^card-/.test(e || ''), bad); }
+    });
+    test('本人コード：前に出したコードが今も読める（版1のまま）', () => {
+      eq(L.VERSION, 1);
+      const c = M.decodeCard('K3-26B-05-2F4-21'); // 2026-12-07 の画面確認で出たコード
+      eq([c.staff.level, c.staff.since, c.issued, Object.keys(c.staff.passed).sort()], [3, '2026-03-01', '2026-12-07', ['s3-color', 's3-iron']]);
+    });
+    test('本人コード：項目の版が変わると、古いコードを「古い」と見分ける', () => {
+      const s = M.newStaff({ name: 'x', level: 2, since: '2026-06-01' }); M.setPassed(s, 's2-mix', true);
+      const v1 = M.encodeCard(s, '2026-12-07', 1), v2 = M.encodeCard(s, '2026-12-07', 2);
+      ok(v1 !== v2, '版で確かめ用の文字が変わらない');
+      let e = null; try { M.decodeCard(v1, 2); } catch (x) { e = x.message; } eq(e, 'card-old');
+      eq(M.decodeCard(v2, 2).staff.level, 2);
+      e = null; try { M.decodeCard(v2, 1); } catch (x) { e = x.message; } eq(e, 'card-check', '新しい版のコードを古い版で読んだとき');
+    });
+    test('項目を変えたら版を上げる（今の項目の並びは版1のもの）', () => {
+      const now = L.STEPS.map(s => s.from + ':' + s.items.map(i => i.id).join(',')).join('|');
+      const V1 = '1:s1-shampoo,s1-rinse,s1-blow|2:s2-check,s2-treatment,s2-mix,s2-product|3:s3-color,s3-perm,s3-iron,s3-homecare,s3-propose|4:s4-counsel,s4-cut,s4-colordesign,s4-bleach,s4-perm,s4-straight,s4-complaint';
+      ok(L.VERSION > 1 || now === V1, '項目を変えたのに VERSION が 1 のまま。ladder.js の VERSION を上げ、ここに新しい並びを足す');
+      for (const s of L.STEPS) ok(s.items.length <= 7, '1つの段の項目は7つまで（本人コードの印の数）');
+    });
+    test('バックアップの催促：変更があり、14日以上たったとき', () => {
+      const st = { v: 1, staff: [M.newStaff({ name: 'x' })] };
+      ok(!M.backupDue(st, '2026-12-07'), '変更なし');
+      st.changedAt = '2026-12-07'; ok(M.backupDue(st, '2026-12-07'), '一度も無い');
+      st.lastBackup = '2026-12-07'; ok(!M.backupDue(st, '2026-12-30'), '変更がバックアップより後でない');
+      st.changedAt = '2026-12-10'; ok(!M.backupDue(st, '2026-12-20'), '13日'); ok(M.backupDue(st, '2026-12-21'), '14日');
+      eq(M.normalize(st).lastBackup, '2026-12-07'); eq(M.normalize(st).changedAt, '2026-12-10');
+    });
+
+    // 4. 暗号化（hr-eval の vault.js をそのまま使う）
+    test('パスワードを変えると、新しいパスワードだけで開ける', async () => {
+      const st = { v: 1, staff: [M.newStaff({ name: 'Staff F' })] };
+      const oldEnv = await V.seal(st, await V.createKeyring('OldPass2026x', 1000));
+      const newEnv = await V.seal((await V.open(oldEnv, 'OldPass2026x')).obj, await V.createKeyring('NewPass2026y', 1000));
+      eq((await V.open(newEnv, 'NewPass2026y')).obj, st);
+      let bad = false; try { await V.open(newEnv, 'OldPass2026x'); } catch (e) { bad = true; } ok(bad, '古いパスワードで開いた');
+      eq((await V.open(oldEnv, 'OldPass2026x')).obj, st, '古いバックアップは古いパスワードで開く');
+    });
+    test('保存データは暗号化され、名前が平文で残らない', async () => {
+      const st = { v: 1, staff: [M.newStaff({ name: 'Nguyễn Thị Mẫu', level: 3 })] };
+      const ring = await V.createKeyring('Sample2026pass', 1000);
+      const env = await V.seal(st, ring); ok(V.isSealed(env));
+      ok(!JSON.stringify(env).includes('Nguy') && !JSON.stringify(env).includes('Mẫu'), '名前が見える');
+      eq((await V.open(env, 'Sample2026pass')).obj, st);
+      let bad = false; try { await V.open(env, 'Sample2026pasS'); } catch (e) { bad = true; } ok(bad, '違うパスワードで開いた');
+      ok(V.ITERATIONS >= 600000, '強度が下がっている');
+    });
+
+    // 5. Excel 書き出し（hr-eval の xlsx.js をそのまま使う）
+    test('Excel：役職の階段とチェック表を書き出し、読み戻せる', async () => {
+      const st = { v: 1, staff: [M.newStaff({ name: 'Staff D', level: 1, since: '2026-06-01' })] };
+      M.setPassed(st.staff[0], 's1-shampoo', true, '2026-12-01');
+      for (const lang of I.LANGS) {
+        const bytes = X.writeXlsx(M.exportSheets(st, lang, (k, v) => I.t(lang, k, v)));
+        eq([bytes[0], bytes[1]], [0x50, 0x4b], 'ZIP でない');
+        const book = await X.readXlsx(bytes); const names = Object.keys(book);
+        eq(names.length, 2, lang);
+        const flat = JSON.stringify(book);
+        ok(flat.includes(L.LEVELS[4].name[I.LANGS.indexOf(lang)]), lang + ' 役職名');
+        ok(flat.includes('Staff D'), lang + ' 名前');
+      }
+    });
+
+    // 6. 外へ送らない・リポジトリに名前と給与を入れない
+    test('外へ通信するコードが無い・CSP で通信を止めている', () => {
+      for (const f of ['js/app.js', 'js/model.js', 'js/ladder.js', 'js/i18n.js', 'js/vault.js', 'sw.js', 'index.html']) {
+        const s = ctx.src[f]; ok(s, f + ' が読めない');
+        ok(!/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|navigator\.share/.test(f === 'sw.js' ? s.replace(/fetch\(e\.request(, \{ cache: 'no-cache' \})?\)/, '') : s), f + ' に通信');
+        if (f !== 'js/vault.js') ok(!/https?:\/\//.test(s), f + ' に外部URL');
+      }
+      ok(/connect-src 'none'/.test(ctx.src['index.html']), 'CSP connect-src');
+      ok(/url\.origin !== location\.origin\) return/.test(ctx.src['sw.js']), 'sw は同じ場所だけ');
+    });
+    test('オフライン用の一覧に、画面が読むファイルが全部入っている・最新を先に取る', () => {
+      const sw = ctx.src['sw.js'], html = ctx.src['index.html'];
+      const used = [...html.matchAll(/(?:src|href)="((?:js|css|icons)\/[^"]+)"/g)].map(m => m[1]).concat(['manifest.webmanifest']);
+      for (const f of used) ok(sw.includes("'./" + f + "'"), 'sw.js に無い：' + f);
+      ok(/fetch\(e\.request, \{ cache: 'no-cache' \}\)/.test(sw), 'ブラウザの一時保存を通さない');
+    });
+    test('自動ロック：画面に戻った瞬間と、さわった瞬間にも確かめる', () => {
+      const a = ctx.src['js/app.js'];
+      ok(/visibilitychange[\s\S]{0,120}lockIfIdle\(\)/.test(a), '画面に戻ったとき');
+      ok(/addEventListener\('click', async e => \{\s*if \(lockIfIdle\(\)\) return;/.test(a), '押したとき');
+      ok(/e\.preventDefault\(\); if \(lockIfIdle\(\)\) return;/.test(a), '送ったとき');
+      ok(/navigator\.storage[\s\S]{0,200}persist\(\)/.test(a), 'データを消さないよう頼む');
+    });
+    test('リポジトリのファイルにスタッフの名前・給与が無い', () => {
+      const all = ['js/app.js', 'js/model.js', 'js/ladder.js', 'js/i18n.js', 'index.html'].map(f => ctx.src[f]).join('\n');
+      ok(!/Thảo|\bThao\b|タオ(?!ル)/.test(all), 'スタッフの名前');
+      ok(!/VND|\d+\s*đồng|\d{1,3}[.,]\d{3}[.,]\d{3}/.test(all), '給与の金額');
+    });
+    test('ほかのサイトの枠の中では動かない（はめ込み防ぎ）', () => {
+      ok(/if \(root\.top !== root\.self\) \{[^}]*return; \}/.test(ctx.src['js/app.js']), 'app.js の頭で止める');
+      ok(/frame-src 'none'/.test(ctx.src['index.html']), 'CSP frame-src');
+    });
+    // 公開用の保管庫には hr-eval が無い。そのときは比べずに通す（元のリポジトリでは必ず比べる）
+    test('vault.js・xlsx.js は hr-eval と同じ中身（hr-eval がある所だけ）', () => {
+      if (!ctx.hrEval) { ok(!ctx.mustCompare, 'hr-eval の部品が読めない'); return; }
+      eq(ctx.src['js/vault.js'], ctx.hrEval['vault.js'], 'vault.js');
+      eq(ctx.src['js/xlsx.js'], ctx.hrEval['xlsx.js'], 'xlsx.js');
+    });
+
+    return T;
+  }
+
+  async function run(ctx, log) {
+    const T = checks(ctx); let pass = 0; const fails = [];
+    for (const { name, fn } of T) {
+      try { await fn(); pass++; log('ok   ' + name); } catch (e) { fails.push(name); log('FAIL ' + name + ' — ' + e.message); }
+    }
+    log(`\n${pass} / ${T.length} 合格` + (fails.length ? `（不合格 ${fails.length}）` : ''));
+    return { pass, total: T.length, fails };
+  }
+
+  const api = { checks, run };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.KS_TESTS = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -1,0 +1,15 @@
+{
+  "name": "役職と役割 / Vị trí và vai trò",
+  "short_name": "Vai trò",
+  "description": "JOBY HAIR の役職の階段・技術のチェック表・スタッフ本人の画面。データは端末の中だけに保存します。",
+  "lang": "vi",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#fff3e2",
+  "theme_color": "#ff6f61",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+  ]
+}

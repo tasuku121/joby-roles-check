@@ -1,0 +1,212 @@
+/* 表示言語（ベトナム語・日本語・英語）。apps/hr-eval/js/i18n.js と同じ形：1行＝[日本語, English, Tiếng Việt]、{x} は差し込み。
+ * 文言を足すときは3言語そろえる（tests が欠けと、app.js で使っているのに無い言葉を見つける）。 */
+(function (root) {
+  'use strict';
+  const LANGS = ['ja', 'en', 'vi'];
+  const LANG_NAMES = { ja: '日本語', en: 'English', vi: 'Tiếng Việt' };
+
+  const D = {
+    'app.title': ['役職と役割', 'Roles and career steps', 'Vị trí và vai trò'],
+    'app.foot': ['データはこの端末の中だけに、暗号化して保存します。外へは送りません。', 'Data is encrypted and kept only on this device. Nothing is sent out.', 'Dữ liệu được mã hóa và chỉ lưu trên thiết bị này. Không gửi ra ngoài.'],
+    'tab.ladder': ['役職の階段', 'Career ladder', 'Lộ trình'],
+    'tab.check': ['チェック表', 'Skill check', 'Bảng kỹ năng'],
+    'tab.me': ['スタッフ', 'Staff view', 'Nhân viên'],
+    'tab.settings': ['設定', 'Settings', 'Cài đặt'],
+    'btn.ok': ['OK', 'OK', 'OK'],
+    'btn.cancel': ['やめる', 'Cancel', 'Hủy'],
+    'btn.save': ['保存', 'Save', 'Lưu'],
+
+    'ladder.title': ['役職の階段', 'Career ladder', 'Lộ trình nghề nghiệp'],
+    'ladder.lead': ['下から上へ、5つの段があります。次の段に上がる条件は、段と段の間に書いてあります。', 'There are 5 levels, from bottom to top. The conditions for moving up are shown between the levels.', 'Có 5 bậc, từ dưới lên trên. Điều kiện để lên bậc được ghi giữa các bậc.'],
+    'ladder.duties': ['役割', 'Role', 'Vai trò'],
+    'ladder.up': ['{from} → {to}', '{from} → {to}', '{from} → {to}'],
+    'ladder.months': ['期間の目安', 'Time guide', 'Thời gian tham khảo'],
+    'ladder.monthsV': ['約{n}か月', 'About {n} months', 'Khoảng {n} tháng'],
+    'ladder.test': ['試験', 'Test', 'Bài thi'],
+    'ladder.skills': ['合格が必要な技術', 'Skills to pass', 'Kỹ năng cần đạt'],
+    'ladder.common': ['どの段でも共通の条件', 'Conditions for every level', 'Điều kiện chung cho mọi bậc'],
+
+    'lock.title': ['ロックされています', 'Locked', 'Đã khóa'],
+    'lock.help': ['スタッフのデータは暗号化されています。パスワードを入れると開きます。', 'Staff data is encrypted. Enter the password to open it.', 'Dữ liệu nhân viên đã được mã hóa. Nhập mật khẩu để mở.'],
+    'lock.unlock': ['開く', 'Unlock', 'Mở khóa'],
+    'lock.forgot': ['パスワードを忘れたとき', 'Forgot the password?', 'Quên mật khẩu?'],
+    'lock.forgotHelp': ['パスワードが無いと、データは誰にも戻せません。バックアップも同じパスワードで守られているので、開けません。全部消して、最初から作り直すことになります。', 'Without the password, nobody can recover the data. Backups are protected by the same password, so they cannot be opened either. You will have to delete everything and start again.', 'Không có mật khẩu thì không ai khôi phục được dữ liệu. Bản sao lưu cũng được bảo vệ bằng cùng mật khẩu nên cũng không mở được. Bạn sẽ phải xóa hết và làm lại từ đầu.'],
+    'pw.setTitle': ['最初にパスワードを決めます', 'First, set a password', 'Trước tiên, hãy đặt mật khẩu'],
+    'pw.setHelp': ['スタッフの名前と合格の記録は、このパスワードで暗号化して、この端末の中だけに保存します。', 'Staff names and pass records are encrypted with this password and kept only on this device.', 'Tên nhân viên và kết quả đạt được mã hóa bằng mật khẩu này và chỉ lưu trên thiết bị này.'],
+    'pw.warn': ['パスワードを忘れると、データは誰にも戻せません。紙に書いて、安全な場所にしまってください。', 'If you forget the password, nobody can recover the data. Write it on paper and keep it in a safe place.', 'Nếu quên mật khẩu, không ai khôi phục được dữ liệu. Hãy ghi ra giấy và cất ở nơi an toàn.'],
+    'pw.label': ['パスワード', 'Password', 'Mật khẩu'],
+    'pw.again': ['もう一度', 'Again', 'Nhập lại'],
+    'pw.rule': ['10文字以上で、英字と数字を両方入れます。', 'At least 10 characters, with both letters and numbers.', 'Ít nhất 10 ký tự, có cả chữ và số.'],
+    'pw.set': ['パスワードを決めて始める', 'Set password and start', 'Đặt mật khẩu và bắt đầu'],
+    'pw.making': ['鍵を作っています…', 'Creating the key…', 'Đang tạo khóa…'],
+    'pw.restore': ['このバックアップのパスワードを入れてください。', 'Enter the password of this backup.', 'Nhập mật khẩu của bản sao lưu này.'],
+    'pwerr.too-short': ['10文字以上にしてください', 'Use at least 10 characters', 'Ít nhất 10 ký tự'],
+    'pwerr.need-letter-digit': ['英字と数字を両方入れてください', 'Include both letters and numbers', 'Phải có cả chữ và số'],
+    'pwerr.mismatch': ['2回の入力が一致しません', 'The two entries do not match', 'Hai lần nhập không khớp'],
+
+    'staff.none': ['まだスタッフがいません。チェック表で追加します。', 'No staff yet. Add them in Skill check.', 'Chưa có nhân viên. Hãy thêm trong Bảng kỹ năng.'],
+    'staff.add': ['スタッフを追加', 'Add staff', 'Thêm nhân viên'],
+    'staff.edit': ['直す', 'Edit', 'Sửa'],
+    'staff.name': ['名前', 'Name', 'Tên'],
+    'staff.level': ['今の役職', 'Current level', 'Bậc hiện tại'],
+    'staff.since': ['今の役職になった日', 'Date of current level', 'Ngày lên bậc hiện tại'],
+    'staff.sinceHelp': ['入社した日、または今の役職に上がった日を入れます。期間の目安の計算に使います。', 'Enter the start date, or the date of the last move up. It is used for the time guide.', 'Nhập ngày vào làm, hoặc ngày lên bậc gần nhất. Dùng để tính thời gian tham khảo.'],
+    'staff.delete': ['このスタッフを消す', 'Delete this staff member', 'Xóa nhân viên này'],
+
+    'check.title': ['技術のチェック表', 'Skill check', 'Bảng kiểm tra kỹ năng'],
+    'check.since': ['{d} から（{n}か月）', 'Since {d} ({n} months)', 'Từ {d} ({n} tháng)'],
+    'check.top': ['いちばん上の段です。', 'This is the top level.', 'Đây là bậc cao nhất.'],
+    'check.skillsFor': ['{to} に上がるための技術', 'Skills for {to}', 'Kỹ năng để lên {to}'],
+    'check.tapHelp': ['合格したら押します。押すと、今日の日付が入ります。', 'Tap when passed. Today’s date is recorded.', 'Bấm khi đạt. Ngày hôm nay sẽ được ghi lại.'],
+    'check.passedOn': ['合格 {d}', 'Passed {d}', 'Đạt {d}'],
+    'check.notYet': ['まだ', 'Not yet', 'Chưa'],
+    'check.yes': ['できた', 'Done', 'Đã đạt'],
+    'check.other': ['ほかの条件', 'Other conditions', 'Điều kiện khác'],
+    'check.time': ['期間の目安：約{n}か月', 'Time guide: about {n} months', 'Thời gian tham khảo: khoảng {n} tháng'],
+    'check.timeOk': ['目安を超えた', 'Reached', 'Đã đủ'],
+    'check.timeLeft': ['あと約{n}か月', 'About {n} more months', 'Còn khoảng {n} tháng'],
+    'check.eval': ['半期評価：平均3.5以上、全項目3以上', 'Half-year review: average 3.5+, every item 3+', 'Đánh giá nửa năm: trung bình từ 3,5, mọi mục từ 3'],
+    'check.test': ['試験に合格', 'Passed the test', 'Đậu bài thi'],
+    'check.ready': ['{to} に上がる条件がそろいました。', 'All conditions for {to} are met.', 'Đã đủ điều kiện để lên {to}.'],
+    'check.earlyNote': ['期間の目安より前です。試験に合格して、ケンさんが認めれば上がれます。', 'This is before the time guide. You can move up if you passed the test and Ken agrees.', 'Chưa đến thời gian tham khảo. Có thể lên nếu đã đậu bài thi và anh Ken đồng ý.'],
+    'check.promote': ['{to} に上げる', 'Move up to {to}', 'Lên {to}'],
+    'check.notReady': ['条件がそろうと、上げるボタンが出ます。', 'The move-up button appears when all conditions are met.', 'Nút lên bậc sẽ hiện khi đủ điều kiện.'],
+
+    'me.title': ['スタッフ本人の画面', 'Staff view', 'Màn hình của nhân viên'],
+    'me.now': ['今の役職', 'Current level', 'Bậc hiện tại'],
+    'me.top': ['いちばん上の段です。後輩の指導をお願いします。', 'You are at the top level. Please help train the juniors.', 'Bạn đang ở bậc cao nhất. Hãy giúp hướng dẫn các bạn mới.'],
+    'me.next': ['次の役職', 'Next level', 'Bậc tiếp theo'],
+    'me.skillsCount': ['技術の合格：{a} / {b}', 'Skills passed: {a} / {b}', 'Kỹ năng đã đạt: {a} / {b}'],
+    'me.ready': ['条件がそろいました。ケンさんの判断を待っています。', 'All conditions are met. Waiting for Ken’s decision.', 'Đã đủ điều kiện. Đang chờ anh Ken quyết định.'],
+    'me.left': ['次に上がるまでに残っていること', 'Still to do before moving up', 'Việc còn lại trước khi lên bậc'],
+    'me.time': ['期間の目安まで、あと約{n}か月', 'About {n} more months to the time guide', 'Còn khoảng {n} tháng đến thời gian tham khảo'],
+    'me.eval': ['半期評価で、平均3.5以上、全項目3以上', 'Half-year review: average 3.5+, every item 3+', 'Đánh giá nửa năm: trung bình từ 3,5, mọi mục từ 3'],
+    'me.test': ['試験に合格する：{x}', 'Pass the test: {x}', 'Đậu bài thi: {x}'],
+    'me.nothing': ['残っていることはありません。', 'Nothing left.', 'Không còn việc nào.'],
+    'me.done': ['合格した技術', 'Skills passed', 'Kỹ năng đã đạt'],
+
+    'set.title': ['データの保護', 'Data protection', 'Bảo vệ dữ liệu'],
+    'set.encrypted': ['暗号化して保存しています', 'Data is encrypted', 'Dữ liệu đang được mã hóa'],
+    'set.local': ['保存先はこの端末の中だけです。インターネットには送りません。', 'It is stored only on this device. Nothing is sent over the internet.', 'Chỉ lưu trên thiết bị này. Không gửi qua internet.'],
+    'set.lockNow': ['今すぐロック', 'Lock now', 'Khóa ngay'],
+    'set.autoLock': ['{n}分さわらないと、自動でロックします。', 'Locks automatically after {n} minutes without use.', 'Tự khóa sau {n} phút không dùng.'],
+    'set.backup': ['バックアップ', 'Backup', 'Sao lưu'],
+    'set.backupHelp': ['スマホをなくしたり壊れたりしたときのために、ときどき保存して、スマホの外にも置きます。中身は今のパスワードで暗号化されます。パスワードを忘れたときは、バックアップも開けません。', 'Save one now and then, and keep a copy outside the phone, in case it is lost or broken. The file is encrypted with the current password. If you forget the password, the backup cannot be opened either.', 'Thỉnh thoảng hãy lưu một bản và để thêm một bản ngoài điện thoại, phòng khi mất hoặc hỏng máy. Tệp được mã hóa bằng mật khẩu hiện tại. Nếu quên mật khẩu, bản sao lưu cũng không mở được.'],
+    'set.backupSave': ['バックアップを保存', 'Save backup', 'Lưu bản sao'],
+    'set.restore': ['バックアップから戻す', 'Restore backup', 'Khôi phục bản sao'],
+    'set.excel': ['Excelに書き出す', 'Export to Excel', 'Xuất ra Excel'],
+    'set.excelHelp': ['役職の階段と、チェック表を書き出します。このファイルは暗号化されません。', 'Exports the ladder and the skill check. This file is not encrypted.', 'Xuất lộ trình và bảng kỹ năng. Tệp này không được mã hóa.'],
+    'set.excelSave': ['Excelを保存', 'Save Excel', 'Lưu Excel'],
+    'set.danger': ['全部消す', 'Delete everything', 'Xóa toàn bộ'],
+    'set.wipe': ['この端末のデータを全部消す', 'Delete all data on this device', 'Xóa toàn bộ dữ liệu trên thiết bị này'],
+
+    'confirm.wipe': ['この端末のスタッフのデータを全部消します。元に戻せません。よろしいですか？', 'Delete all staff data on this device? This cannot be undone.', 'Xóa toàn bộ dữ liệu nhân viên trên thiết bị này? Không thể hoàn tác.'],
+    'confirm.delStaff': ['{name} さんのデータを消します。よろしいですか？', 'Delete the data of {name}?', 'Xóa dữ liệu của {name}?'],
+    'confirm.untick': ['この合格を取り消します。よろしいですか？', 'Remove this pass?', 'Bỏ kết quả đạt này?'],
+    'confirm.promote': ['{name} さんを {to} に上げます。よろしいですか？', 'Move {name} up to {to}?', 'Cho {name} lên {to}?'],
+    'confirm.excel': ['Excelのファイルは暗号化されません。名前が入ります。保存してよいですか？', 'The Excel file is not encrypted and includes names. Save it?', 'Tệp Excel không được mã hóa và có tên nhân viên. Lưu không?'],
+    'confirm.restore': ['今のデータを、バックアップの{n}人分で置き換えます。よろしいですか？', 'Replace current data with the backup ({n} staff)?', 'Thay dữ liệu hiện tại bằng bản sao lưu ({n} nhân viên)?'],
+    'msg.wiped': ['全部消しました。', 'All data deleted.', 'Đã xóa toàn bộ.'],
+    'msg.promoted': ['{name} さんが {to} になりました。', '{name} is now {to}.', '{name} đã lên {to}.'],
+    'msg.badPw': ['パスワードが違います。', 'Wrong password.', 'Sai mật khẩu.'],
+    'msg.pwSet': ['パスワードを決めました。スタッフを追加できます。', 'Password set. You can now add staff.', 'Đã đặt mật khẩu. Bây giờ có thể thêm nhân viên.'],
+    'msg.saveFail': ['保存できませんでした。', 'Could not save.', 'Không lưu được.'],
+    'msg.restored': ['バックアップから戻しました。', 'Restored from backup.', 'Đã khôi phục từ bản sao.'],
+    'msg.restoreFail': ['戻せませんでした。ファイルかパスワードが違います。', 'Could not restore. Wrong file or password.', 'Không khôi phục được. Sai tệp hoặc mật khẩu.'],
+    'msg.backedUp': ['バックアップを保存しました。スマホの外（パソコンなど）にも置いてください。', 'Backup saved. Please also keep a copy outside the phone, such as on a computer.', 'Đã lưu bản sao. Hãy để thêm một bản ngoài điện thoại, ví dụ trên máy tính.'],
+    'app.footStaff': ['このスマホに入るのは、あなた自身の進み具合だけです。名前は入りません。外へは送りません。', 'This phone keeps only your own progress, without your name. Nothing is sent out.', 'Điện thoại này chỉ lưu tiến độ của chính bạn, không có tên. Không gửi ra ngoài.'],
+
+    // 使い方を選ぶ
+    'mode.title': ['どちらで使いますか', 'How will you use this app?', 'Bạn dùng ứng dụng này thế nào?'],
+    'mode.lead': ['同じアプリを、ケンさんとスタッフの両方が使います。あとから変えられます。', 'Ken and the staff use the same app. You can change this later.', 'Anh Ken và nhân viên dùng chung ứng dụng này. Có thể đổi sau.'],
+    'mode.staff': ['スタッフとして使う', 'Use as staff', 'Dùng với tư cách nhân viên'],
+    'mode.staffHelp': ['自分のスマホで、自分の進み具合を見ます。ケンさんから本人コードをもらいます。', 'See your own progress on your own phone, using the code from Ken.', 'Xem tiến độ của bạn trên điện thoại riêng, bằng mã cá nhân anh Ken đưa.'],
+    'mode.ken': ['ケンさんとして使う（記録する人）', 'Use as Ken (the recorder)', 'Dùng với tư cách anh Ken (người ghi)'],
+    'mode.kenHelp': ['全員の合格を記録します。パスワードで守ります。お店で1台だけにします。', 'Record everyone’s passes, protected by a password. Use only one device in the salon.', 'Ghi kết quả đạt của mọi người, có mật khẩu bảo vệ. Chỉ dùng một máy trong tiệm.'],
+    'mode.back': ['使い方の選び直しに戻る', 'Back to choosing', 'Quay lại chọn cách dùng'],
+    'mode.kenShort': ['記録用', 'Recorder', 'Máy ghi'],
+    'mode.staffShort': ['スタッフ用', 'Staff', 'Nhân viên'],
+    'mode.switch': ['使い方を変える', 'Change how you use it', 'Đổi cách dùng'],
+    'mode.switchHelp': ['ケンさんとして使うのは、お店で1台だけにします。スタッフのスマホでは選ばないでください。', 'Only one device in the salon should be used as Ken’s. Do not choose it on a staff phone.', 'Chỉ một máy trong tiệm được dùng làm máy của anh Ken. Đừng chọn trên điện thoại nhân viên.'],
+
+    // スタッフのスマホ
+    'tab.mine': ['わたし', 'Me', 'Của tôi'],
+    'mine.title': ['わたしの進み具合', 'My progress', 'Tiến độ của tôi'],
+    'mine.lead': ['ケンさんに、本人コードを見せてもらって、ここに入れます。', 'Ask Ken to show your personal code, then type it here.', 'Nhờ anh Ken cho xem mã cá nhân, rồi nhập vào đây.'],
+    'mine.privacy': ['コードに名前は入っていません。入るのは、あなたの段と合格の印だけです。', 'The code has no name. It holds only your level and pass marks.', 'Mã không có tên. Chỉ có bậc và các dấu đạt của bạn.'],
+    'mine.asOf': ['{d} にもらったコードの内容です。', 'This is from the code you got on {d}.', 'Đây là nội dung của mã bạn nhận ngày {d}.'],
+    'mine.update': ['新しく合格したら、ケンさんに新しいコードをもらって入れ直します。', 'When you pass something new, get a new code from Ken and enter it again.', 'Khi đạt thêm kỹ năng mới, hãy xin anh Ken mã mới và nhập lại.'],
+    'set.localStaff': ['このスマホには、本人コードの中身（段と合格の印）だけを保存します。名前は保存しません。', 'This phone stores only what the code holds (level and pass marks). No name is stored.', 'Điện thoại này chỉ lưu nội dung của mã (bậc và dấu đạt). Không lưu tên.'],
+    'code.title': ['本人コード', 'Personal code', 'Mã cá nhân'],
+    'code.kenHelp': ['本人のスマホのアプリに、このコードを入れてもらいます。名前は入っていません。合格をつけたら、新しいコードを渡します。', 'Have the staff member type this code into the app on their phone. It has no name. After new passes, give them a new code.', 'Nhờ nhân viên nhập mã này vào ứng dụng trên điện thoại của họ. Mã không có tên. Khi đánh dấu đạt mới, hãy đưa mã mới.'],
+    'code.enter': ['コードを入れる', 'Enter code', 'Nhập mã'],
+    'code.new': ['新しいコードを入れる', 'Enter a new code', 'Nhập mã mới'],
+    'code.delete': ['このスマホから、わたしの記録を消す', 'Delete my record from this phone', 'Xóa dữ liệu của tôi khỏi điện thoại này'],
+    'err.card-format': ['コードの形が違います。K で始まる、5つに区切られたコードです。', 'The code format is wrong. It starts with K and has 5 parts.', 'Mã sai dạng. Mã bắt đầu bằng K và có 5 phần.'],
+    'err.card-check': ['コードの打ち間違いがあるようです。もう一度確かめてください。', 'There seems to be a typo in the code. Please check it again.', 'Có vẻ nhập sai mã. Hãy kiểm tra lại.'],
+    'err.card-range': ['このコードは使えません。ケンさんに新しいコードをもらってください。', 'This code cannot be used. Please get a new code from Ken.', 'Không dùng được mã này. Hãy xin anh Ken mã mới.'],
+    'msg.cardOk': ['コードを入れました。', 'Code entered.', 'Đã nhập mã.'],
+    'confirm.olderCard': ['今のコードより古いコードです。入れ替えてよいですか？', 'This code is older than the current one. Replace it?', 'Mã này cũ hơn mã hiện tại. Thay thế không?'],
+    'confirm.delCard': ['このスマホから、わたしの記録を消します。よろしいですか？', 'Delete your record from this phone?', 'Xóa dữ liệu của bạn khỏi điện thoại này?'],
+    'confirm.toKen': ['ケンさんとして使うのは、お店で1台だけです。このスマホを記録用にしますか？', 'Only one device in the salon is used as Ken’s. Make this phone the recorder?', 'Chỉ một máy trong tiệm dùng làm máy của anh Ken. Dùng điện thoại này làm máy ghi?'],
+
+    // 本人に見せる
+    'focus.start': ['この人だけ見せる', 'Show only this person', 'Chỉ hiện người này'],
+    'focus.help': ['スマホを本人に渡すときに使います。ほかの人の記録は見えなくなり、戻すにはパスワードが要ります。', 'Use this when handing the phone to the staff member. Others’ records are hidden, and the password is needed to go back.', 'Dùng khi đưa điện thoại cho nhân viên. Dữ liệu người khác bị ẩn, cần mật khẩu để quay lại.'],
+    'focus.end': ['ケンさんに戻す', 'Back to Ken', 'Trả lại anh Ken'],
+    'focus.pw': ['ケンさんのパスワードを入れてください。', 'Enter Ken’s password.', 'Nhập mật khẩu của anh Ken.'],
+
+    // 上げたのを取り消す・古いコード・データを消されないように
+    'undo.note': ['{d} に {from} から上げました。', 'Moved up from {from} on {d}.', 'Đã lên từ {from} ngày {d}.'],
+    'undo.go': ['取り消す', 'Undo', 'Hủy'],
+    'confirm.undo': ['{name} さんを {from} に戻します。上げる前の記録に戻ります。よろしいですか？', 'Move {name} back to {from}? The records go back to before the move.', 'Đưa {name} trở lại {from}? Dữ liệu sẽ trở về như trước khi lên bậc.'],
+    'msg.undone': ['{name} さんを {from} に戻しました。', '{name} is back to {from}.', 'Đã đưa {name} trở lại {from}.'],
+    'err.card-old': ['このコードは、役職の項目が変わる前のものです。ケンさんに新しいコードをもらってください。', 'This code is from before the skill list changed. Please get a new code from Ken.', 'Mã này có từ trước khi danh sách kỹ năng thay đổi. Hãy xin anh Ken mã mới.'],
+    'keep.title': ['データを消されないように', 'Keep the data from being deleted', 'Giữ dữ liệu không bị xóa'],
+    'keep.ok': ['この端末は、データを残す設定になっています。', 'This device is set to keep the data.', 'Thiết bị này đã được đặt để giữ dữ liệu.'],
+    'keep.ng': ['この端末では、データが消されることがあります。', 'On this device, the data may be deleted.', 'Trên thiết bị này, dữ liệu có thể bị xóa.'],
+    'keep.help': ['iPhone は、ホーム画面に入れずに使うと、7日使わないだけでデータが消されることがあります。Safari の共有ボタンから「ホーム画面に追加」をして、そこから開いてください。Android は、Chrome のメニューから「ホーム画面に追加」をします。', 'On iPhone, if you do not add the app to the Home Screen, the data may be deleted after 7 days without use. Use Safari’s Share button, choose “Add to Home Screen”, and open it from there. On Android, use the Chrome menu and choose “Add to Home screen”.', 'Trên iPhone, nếu không thêm vào Màn hình chính, dữ liệu có thể bị xóa sau 7 ngày không dùng. Trong Safari, bấm nút Chia sẻ, chọn “Thêm vào MH chính” rồi mở từ đó. Trên Android, mở menu Chrome và chọn “Thêm vào màn hình chính”.'],
+
+    // バックアップの催促・パスワードの変更
+    'backup.due': ['記録が変わりました。バックアップを保存してください。', 'Records have changed. Please save a backup.', 'Dữ liệu đã thay đổi. Hãy lưu bản sao.'],
+    'backup.go': ['設定へ', 'Go to settings', 'Đến cài đặt'],
+    'backup.last': ['前のバックアップ：{d}', 'Last backup: {d}', 'Lần sao lưu trước: {d}'],
+    'backup.never': ['まだバックアップがありません。', 'No backup yet.', 'Chưa có bản sao lưu.'],
+    'pwc.title': ['パスワードを変える', 'Change password', 'Đổi mật khẩu'],
+    'pwc.help': ['前のバックアップは、前のパスワードのままです。変えたら、新しいバックアップを保存してください。', 'Old backups keep the old password. After changing, save a new backup.', 'Bản sao cũ vẫn dùng mật khẩu cũ. Sau khi đổi, hãy lưu bản sao mới.'],
+    'pwc.current': ['今のパスワード', 'Current password', 'Mật khẩu hiện tại'],
+    'pwc.new': ['新しいパスワード', 'New password', 'Mật khẩu mới'],
+    'pwc.go': ['パスワードを変える', 'Change password', 'Đổi mật khẩu'],
+    'pwc.badCurrent': ['今のパスワードが違います。', 'The current password is wrong.', 'Mật khẩu hiện tại không đúng.'],
+    'pwc.done': ['パスワードを変えました。新しいパスワードを紙に書き直してください。', 'Password changed. Please update the copy on paper.', 'Đã đổi mật khẩu. Hãy ghi lại mật khẩu mới ra giấy.'],
+
+    'x.ladderSheet': ['役職の階段', 'Ladder', 'Lộ trình'],
+    'x.checkSheet': ['チェック表', 'Skill check', 'Bảng kỹ năng'],
+    'x.ladderTitle': ['役職の階段（案）', 'Career ladder (draft)', 'Lộ trình nghề nghiệp (bản nháp)'],
+    'x.checkTitle': ['技術のチェック表（{d} 時点）', 'Skill check (as of {d})', 'Bảng kỹ năng (ngày {d})'],
+    'x.level': ['段', 'Level', 'Bậc'],
+    'x.role': ['役職', 'Role', 'Vị trí'],
+    'x.guide': ['経験の目安', 'Experience', 'Kinh nghiệm'],
+    'x.duties': ['役割', 'Duties', 'Vai trò'],
+    'x.commission': ['店販の歩合', 'Retail commission', 'Hoa hồng bán sản phẩm'],
+    'x.toNext': ['次の段に上がるための技術', 'Skills for the next level', 'Kỹ năng để lên bậc tiếp theo'],
+    'x.months': ['期間の目安（月）', 'Time guide (months)', 'Thời gian (tháng)'],
+    'x.test': ['試験', 'Test', 'Bài thi'],
+    'x.name': ['名前', 'Name', 'Tên'],
+    'x.since': ['今の役職になった日', 'Date of current level', 'Ngày lên bậc'],
+    'x.evalOk': ['半期評価', 'Review', 'Đánh giá'],
+    'x.testOk': ['試験', 'Test', 'Bài thi']
+  };
+
+  function t(lang, key, vars) {
+    const i = Math.max(0, LANGS.indexOf(lang));
+    const row = D[key];
+    let s = row ? (row[i] || row[0]) : key;
+    if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] !== undefined ? vars[k] : m));
+    return s;
+  }
+
+  const api = { LANGS, LANG_NAMES, D, t };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else (root.HR = root.HR || {}).i18n = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
