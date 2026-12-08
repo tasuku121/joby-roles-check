@@ -176,7 +176,25 @@
   }
 
   const MODE_KEY = 'ken-salon-roles-mode', CARD_KEY = 'ken-salon-roles-card';
-  const api = { KEY, LANG_KEY, MODE_KEY, CARD_KEY, today, emptyState, clone, newStaff, normalize, monthsBetween, progress, setPassed, promote, lastPromotion, undoPromote, encodeCard, decodeCard, backupDue, exportSheets };
+  // デモ用：架空のスタッフ5人（段1〜5。合格の進み方をばらばらにして、全部の画面の形が見えるように）。保存はしない
+  function demoState(base) {
+    const b = base || today();
+    const ago = n => { const d = new Date(b + 'T00:00:00Z'); d.setUTCMonth(d.getUTCMonth() - n); return d.toISOString().slice(0, 10); };
+    const mk = (id, level, months, passed, flags) => {
+      const s = newStaff({ id, name: 'Demo ' + id.slice(-1).toUpperCase(), level, since: ago(months) });
+      passed.forEach(([item, m]) => setPassed(s, item, true, ago(m)));
+      return Object.assign(s, flags || {});
+    };
+    return { v: 1, staff: [
+      mk('demo-a', 1, 3, [['s1-shampoo', 1]]),
+      mk('demo-b', 2, 7, [['s2-check', 4], ['s2-treatment', 3], ['s2-mix', 2], ['s2-product', 1]], { evalOk: true, testOk: true }),
+      mk('demo-c', 3, 5, [['s3-color', 2], ['s3-homecare', 1]]),
+      mk('demo-d', 4, 14, [['s4-counsel', 6], ['s4-cut', 4], ['s4-colordesign', 3], ['s4-bleach', 2], ['s4-perm', 1]], { evalOk: true }),
+      mk('demo-e', 5, 30, [])
+    ] };
+  }
+
+  const api = { KEY, LANG_KEY, MODE_KEY, CARD_KEY, today, emptyState, clone, newStaff, normalize, monthsBetween, progress, setPassed, promote, lastPromotion, undoPromote, encodeCard, decodeCard, backupDue, exportSheets, demoState };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.HR = root.HR || {}).model = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

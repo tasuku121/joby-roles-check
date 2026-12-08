@@ -1,5 +1,5 @@
 /* テスト本体。ブラウザ（tests/run.html）でも Node（node tests/run-node.js）でも同じものを動かす。
- * ctx = { HR: { ladder, model, i18n, vault, xlsx }, mustCompare: 真なら hr-eval と必ず比べる, src: { 'js/app.js': 本文, ... }, hrEval: { 'vault.js': 本文, 'xlsx.js': 本文 } } */
+ * ctx = { HR: { ladder, model, i18n, vault, lockbox, xlsx }, mustCompare: 真なら hr-eval と必ず比べる, src: { 'js/app.js': 本文, ... }, hrEval: { 'vault.js': 本文, 'xlsx.js': 本文 } } */
 (function (root) {
   'use strict';
   function checks(ctx) {
@@ -39,7 +39,7 @@
     test('app.js・model.js で使っている言葉が辞書にある', () => {
       const used = new Set();
       for (const f of ['js/app.js', 'js/model.js']) for (const m of ctx.src[f].matchAll(/\bt\('([\w.-]+)'/g)) used.add(m[1]);
-      ['pwerr.too-short', 'pwerr.need-letter-digit', 'pwerr.mismatch', 'err.card-format', 'err.card-check', 'err.card-range', 'err.card-old'].forEach(k => used.add(k));
+      ['rec.who.ken', 'rec.who.help', 'pwerr.too-short', 'pwerr.need-letter-digit', 'pwerr.mismatch', 'err.card-format', 'err.card-check', 'err.card-range', 'err.card-old'].forEach(k => used.add(k));
       const missing = [...used].filter(k => !k.endsWith('.') && !I.D[k]); eq(missing, [], '辞書に無い');
       ok(used.size > 60, '拾えた数が少なすぎる ' + used.size);
     });
@@ -170,6 +170,73 @@
       ok(V.ITERATIONS >= 600000, '強度が下がっている');
     });
 
+    // 4b. 回復コード（js/lockbox.js）。パスワードの鍵づくりは、テストを速くするため1000回にする
+    const LB = ctx.HR.lockbox;
+    const fails = async fn => { try { await fn(); return false; } catch (e) { return true; } };
+    test('パスワードを忘れても、回復コードで開ける（あなた用・支援する人用）', async () => {
+      const st = { v: 1, staff: [M.newStaff({ name: 'Nguyễn Thị Mẫu', level: 2 })] };
+      const c = await LB.create('Pass2026abc', st, 1000);
+      let r1 = await LB.setCode(c.box, c.sess, 'ken', '2026-12-07');
+      const r2 = await LB.setCode(r1.box, c.sess, 'help', '2026-12-07'); const box = r2.box;
+      ok(/^([0-9A-HJKMNP-TV-Z]{4}-){4}[0-9A-HJKMNP-TV-Z]{4}$/.test(r1.code), '形 ' + r1.code);
+      ok(r1.code !== r2.code, '2つのコードが同じ');
+      const a = await LB.openWithCode(box, r1.code); eq([a.obj, a.slot], [st, 'ken']);
+      const typed = r2.code.toLowerCase().replace(/-/g, ' ').replace(/0/g, 'o').replace(/1/g, 'l');
+      const b = await LB.openWithCode(box, typed); eq([b.obj, b.slot], [st, 'help'], '打ち込みのゆれ');
+      eq((await LB.openWithPassword(box, 'Pass2026abc')).obj, st);
+      ok(await fails(() => LB.openWithCode(box, LB.newCode())), '違うコードで開いた');
+      ok(await fails(() => LB.openWithCode(box, 'ABC')), '短いコードで開いた');
+      ok(await fails(() => LB.openWithPassword(box, r1.code)), 'コードがパスワードとして通った');
+      const json = JSON.stringify(box);
+      for (const x of [r1.code, LB.cleanCode(r1.code), LB.cleanCode(r2.code), 'Nguy', 'Pass2026abc', c.sess.m]) ok(!json.includes(x), '保存データに見えている：' + x.slice(0, 6));
+      eq(box.codes, { ken: '2026-12-07', help: '2026-12-07' });
+    });
+    test('パスワードを変えても回復コードは使える・作り直すと前のコードは使えない・消せる', async () => {
+      const st = { v: 1, staff: [M.newStaff({ name: 'Staff G' })] };
+      const c = await LB.create('Pass2026abc', st, 1000);
+      const k1 = await LB.setCode(c.box, c.sess, 'ken'), h1 = await LB.setCode(k1.box, c.sess, 'help');
+      let box = await LB.setPassword(h1.box, c.sess, 'New2026pass', 1000);
+      ok(await fails(() => LB.openWithPassword(box, 'Pass2026abc')), '古いパスワードで開いた');
+      ok(await LB.checkPassword(box, 'New2026pass') && !(await LB.checkPassword(box, 'Pass2026abc')), 'checkPassword');
+      eq((await LB.openWithCode(box, k1.code)).obj, st, 'パスワードを変えたら回復コードが使えない');
+      const k2 = await LB.setCode(box, c.sess, 'ken'); box = k2.box;
+      ok(await fails(() => LB.openWithCode(box, k1.code)), '作り直した前のコードで開いた');
+      eq((await LB.openWithCode(box, k2.code)).slot, 'ken');
+      box = LB.dropCode(box, 'help');
+      ok(!LB.hasCode(box, 'help') && LB.hasCode(box, 'ken'), 'hasCode');
+      ok(await fails(() => LB.openWithCode(box, h1.code)), '消したコードで開いた');
+      st.staff[0].level = 3; box = await LB.reseal(box, c.sess, st);
+      eq((await LB.openWithCode(box, k2.code)).obj.staff[0].level, 3, '保存し直した中身');
+      ok(LB.isBox(box) && !LB.isLegacy(box));
+    });
+    test('デモ：架空の5人で全部の形が見える・保存しない', () => {
+      const d = M.demoState('2026-12-07');
+      eq(d.staff.map(s => s.level), [1, 2, 3, 4, 5]);
+      ok(d.staff.every(s => /^Demo [A-E]$/.test(s.name)), '名前は架空');
+      const ps = d.staff.map(s => M.progress(s, '2026-12-07'));
+      ok(ps[1].ready && !ps[0].ready && ps[4].top, '上げられる人・まだの人・いちばん上');
+      eq(M.normalize(d), d, 'normalize で形が変わる');
+      const a = ctx.src['js/app.js'];
+      ok(/function startDemo\(\) \{[\s\S]{0,120}sec\.ring = null; sec\.m = null;/.test(a), 'デモの前に鍵を外していない');
+      ok(/if \(!sec\.ring \|\| !st\) return;/.test(a), '鍵が無いときに保存してしまう');
+      ok(!/startDemo[^}]*setMode\(/.test(a), 'デモを使い方として保存している');
+    });
+    test('前の形（パスワードだけで暗号化）のデータも開ける', async () => {
+      const st = { v: 1, staff: [M.newStaff({ name: 'Staff H' })] };
+      const old = await V.seal(st, await V.createKeyring('Old2026pass', 1000));
+      ok(LB.isLegacy(old) && !LB.isBox(old));
+      const r = await LB.openWithPassword(old, 'Old2026pass'); ok(r.legacy); eq(r.obj, st);
+      ok(await LB.checkPassword(old, 'Old2026pass') && !(await LB.checkPassword(old, 'x')), 'checkPassword');
+      ok(await fails(() => LB.openWithCode(old, LB.newCode())), '前の形にコードが通った');
+    });
+    test('画面：最初・前の形を開いたとき・回復コードで開いた後に、新しいコードを見せる', () => {
+      const a = ctx.src['js/app.js'];
+      ok(/B\.create\(p1, M\.emptyState\(\)\)[\s\S]{0,200}showNewCode\('ken'\)/.test(a), '最初のパスワードの後');
+      ok(/r\.legacy\)[\s\S]{0,300}showNewCode\('ken'\)/.test(a), '前の形を開いた後');
+      ok(/data-form="usecode"/.test(a) && /ui\.reset = \{ slot: r\.slot \}/.test(a), '回復コードで開く');
+      ok(!/ls\.set\((?!M\.CARD_KEY)[^)]*code/i.test(a), '回復コードを保存している（本人コードは別）');
+    });
+
     // 5. Excel 書き出し（hr-eval の xlsx.js をそのまま使う）
     test('Excel：役職の階段とチェック表を書き出し、読み戻せる', async () => {
       const st = { v: 1, staff: [M.newStaff({ name: 'Staff D', level: 1, since: '2026-06-01' })] };
@@ -187,7 +254,7 @@
 
     // 6. 外へ送らない・リポジトリに名前と給与を入れない
     test('外へ通信するコードが無い・CSP で通信を止めている', () => {
-      for (const f of ['js/app.js', 'js/model.js', 'js/ladder.js', 'js/i18n.js', 'js/vault.js', 'sw.js', 'index.html']) {
+      for (const f of ['js/app.js', 'js/model.js', 'js/ladder.js', 'js/i18n.js', 'js/vault.js', 'js/lockbox.js', 'sw.js', 'index.html']) {
         const s = ctx.src[f]; ok(s, f + ' が読めない');
         ok(!/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|navigator\.share/.test(f === 'sw.js' ? s.replace(/fetch\(e\.request(, \{ cache: 'no-cache' \})?\)/, '') : s), f + ' に通信');
         if (f !== 'js/vault.js') ok(!/https?:\/\//.test(s), f + ' に外部URL');

@@ -5,7 +5,7 @@
  * どちらも外へは送らない（index.html の CSP でも止めている）。 */
 (function (root) {
   'use strict';
-  const { ladder: L, model: M, i18n: I, vault: V, xlsx: X } = root.HR;
+  const { ladder: L, model: M, i18n: I, vault: V, xlsx: X, lockbox: B } = root.HR;
   const doc = root.document;
   const $ = sel => doc.querySelector(sel);
   // ほかのサイトの枠（iframe）の中では動かない。上に透明な画面を重ねて押させる「はめ込み」を防ぐ
@@ -26,27 +26,49 @@
 
   // ---------- 状態 ----------
   let st = null;                       // ケンさんの記録。開いているときだけメモリに持つ
-  const sec = { ring: null, sealed: null, last: Date.now(), saving: Promise.resolve() };
-  const ui = { tab: 'ladder', sel: null, form: null, focus: null, msg: '' };
-  try { const raw = ls.get(M.KEY); if (raw) { const env = JSON.parse(raw); if (V.isSealed(env)) sec.sealed = env; } } catch (e) {}
-  let mode = sec.sealed ? 'ken' : (['ken', 'staff'].includes(ls.get(M.MODE_KEY)) ? ls.get(M.MODE_KEY) : null);
+  // box：保存してある鍵箱（js/lockbox.js）。ring と m：開いている間だけ持つ中の鍵
+  const sec = { ring: null, m: null, box: null, last: Date.now(), saving: Promise.resolve() };
+  // code：いま見せている回復コード（保存しない）。reset：回復コードで開いた後、新しいパスワードを決めるまで
+  const ui = { tab: 'ladder', sel: null, form: null, focus: null, msg: '', code: null, reset: null };
+  try { const raw = ls.get(M.KEY); if (raw) { const env = JSON.parse(raw); if (B.isBox(env) || B.isLegacy(env)) sec.box = env; } } catch (e) {}
+  let mode = sec.box ? 'ken' : (['ken', 'staff'].includes(ls.get(M.MODE_KEY)) ? ls.get(M.MODE_KEY) : null);
   let card = null;                     // スタッフのスマホ：自分の本人コード
   let cardErr = '';                    // 入っていたコードが読めないとき（項目の版が変わったなど）
   try { const c = ls.get(M.CARD_KEY); if (c) card = M.decodeCard(c); } catch (e) { card = null; cardErr = e.message || 'card-check'; }
   function setMode(m) { mode = m; if (m) ls.set(M.MODE_KEY, m); else ls.del(M.MODE_KEY); }
+  // デモ：架空のスタッフで、ケンさんの画面を全部見る。パスワードなし・何も保存しない
+  // （鍵が無いので save は何もしない。使い方の選択も保存しない）
+  let demoFrom = null;
+  function startDemo() {
+    if (mode !== 'demo') demoFrom = mode;
+    sec.ring = null; sec.m = null; Object.assign(ui, { code: null, reset: null, form: null, focus: null, sel: null });
+    st = M.demoState(); mode = 'demo';
+  }
+  function endDemo() { st = null; ui.form = null; ui.focus = null; mode = demoFrom; demoFrom = null; }
 
   // touch=true：記録が変わった（バックアップの催促に使う）
   function save(touch) {
     if (!sec.ring || !st) return;
     if (touch !== false) st.changedAt = M.today();
-    const snap = M.clone(st), ring = sec.ring;
-    sec.saving = sec.saving.then(() => V.seal(snap, ring)).then(env => {
-      sec.sealed = env;
-      if (!ls.set(M.KEY, JSON.stringify(env))) flash(t('msg.saveFail'), true);
+    const snap = M.clone(st), sess = { m: sec.m, ring: sec.ring };
+    return keep(box => B.reseal(box, sess, snap));
+  }
+  // 鍵箱を変える操作は、1つずつ順番に（保存とパスワードの入れ替えがぶつからないように）
+  function keep(fn) {
+    sec.saving = sec.saving.then(async () => {
+      const box = await fn(sec.box); sec.box = box;
+      if (!ls.set(M.KEY, JSON.stringify(box))) flash(t('msg.saveFail'), true);
     }).catch(() => flash(t('msg.saveFail'), true));
     return sec.saving;
   }
-  function lock() { st = null; sec.ring = null; ui.form = null; ui.focus = null; render(); }
+  function startSession(r) { st = M.normalize(r.obj); sec.ring = r.sess.ring; sec.m = r.sess.m; sec.last = Date.now(); }
+  // 回復コードを作って、1回だけ見せる
+  async function showNewCode(slot) {
+    const sess = { m: sec.m, ring: sec.ring }; let code = null;
+    await keep(async box => { const r = await B.setCode(box, sess, slot, M.today()); code = r.code; return r.box; });
+    if (code) { ui.code = { slot, code }; render(); root.scrollTo(0, 0); }
+  }
+  function lock() { st = null; sec.ring = null; sec.m = null; ui.form = null; ui.focus = null; ui.code = null; ui.reset = null; render(); }
   function flash(m, bad) { ui.msg = (bad ? '!' : '') + m; renderMsg(); clearTimeout(flash.tm); flash.tm = setTimeout(() => { ui.msg = ''; renderMsg(); }, 5000); }
   function renderMsg() { const el = $('#msg'); if (!el) return; el.textContent = ui.msg.replace(/^!/, ''); el.className = 'msg' + (ui.msg ? ' show' : '') + (ui.msg.startsWith('!') ? ' ng' : ''); el.setAttribute('role', ui.msg.startsWith('!') ? 'alert' : 'status'); }
 
@@ -79,7 +101,7 @@
 
   // ---------- 画面1：役職の階段（だれでも見られる。個人のデータは無い） ----------
   function viewLadder() {
-    let h = `<section class="card intro"><h2>${t('ladder.title')}</h2><p>${t('ladder.lead')}</p></section>`;
+    let h = `<section class="card intro"><h2>${t('ladder.title')}</h2><p>${t('ladder.lead')}</p>${mode === 'ken' || mode === 'demo' ? '' : `<button class="linkbtn" data-act="demo">${t('demo.start')}</button>`}</section>`;
     for (let n = L.TOP; n >= 1; n--) {
       const lv = L.level(n), step = L.stepFrom(n - 1);
       h += `<section class="card level" id="lv${n}">
@@ -108,22 +130,49 @@
       <div class="choose">
         <button class="pick" data-act="pickStaff"><b>${t('mode.staff')}</b><span>${t('mode.staffHelp')}</span></button>
         <button class="pick" data-act="pickKen"><b>${t('mode.ken')}</b><span>${t('mode.kenHelp')}</span></button>
+        <button class="pick" data-act="demo"><b>${t('demo.start')}</b><span>${t('demo.help')}</span></button>
       </div></section>`;
   }
 
   // ---------- ケンさん：鍵がないとき ----------
   function viewGate() {
-    if (sec.sealed) {
+    if (sec.box) {
       return `<section class="card"><h2>${t('lock.title')}</h2><p>${t('lock.help')}</p>
         <form data-form="unlock" class="stack"><label>${t('pw.label')}<input type="password" id="pwIn" autocomplete="current-password" required></label>
         <button class="b">${t('lock.unlock')}</button></form>
-        <details class="small"><summary>${t('lock.forgot')}</summary><p>${t('lock.forgotHelp')}</p><button class="b danger" data-act="wipe">${t('set.wipe')}</button></details></section>`;
+        <details class="small"><summary>${t('lock.forgot')}</summary><p>${t('lock.forgotHelp')}</p>
+        <form data-form="usecode" class="stack"><label>${t('rec.title')}<input id="codeIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" required></label>
+        <button class="b">${t('rec.open')}</button></form>
+        <p class="muted">${t('lock.noCode')}</p><button class="b danger" data-act="wipe">${t('set.wipe')}</button></details></section>`;
     }
     return `<section class="card"><h2>${t('pw.setTitle')}</h2><p>${t('pw.setHelp')}</p><p class="note">${t('pw.warn')}</p>
       <form data-form="setpw" class="stack"><label>${t('pw.label')}<input type="password" id="pw1" autocomplete="new-password" required></label>
       <label>${t('pw.again')}<input type="password" id="pw2" autocomplete="new-password" required></label>
       <p class="muted small">${t('pw.rule')}</p><button class="b">${t('pw.set')}</button></form>
       <button class="b ghost" data-act="pickReset">${t('mode.back')}</button></section>`;
+  }
+
+  // ---------- 回復コード：1回だけ見せる・回復コードで開いた後に新しいパスワード ----------
+  function viewCode() {
+    const c = ui.code;
+    return `<section class="card"><h2>${t('rec.showTitle')}</h2><p><b>${t('rec.who.' + c.slot)}</b></p>
+      <p class="code big" aria-label="${esc(t('rec.title'))}">${esc(c.code)}</p>
+      <p class="small">${t('rec.showHelp')}</p>${c.slot === 'help' ? `<p class="note">${t('rec.helpHand')}</p>` : ''}
+      <button class="b big" data-act="codeDone">${t('rec.written')}</button></section>`;
+  }
+  function viewReset() {
+    return `<section class="card"><h2>${t('rec.newPwTitle')}</h2><p>${t('rec.newPwHelp')}</p>
+      <form data-form="resetpw" class="stack"><label>${t('pwc.new')}<input type="password" id="rp1" autocomplete="new-password" required></label>
+      <label>${t('pw.again')}<input type="password" id="rp2" autocomplete="new-password" required></label>
+      <p class="muted small">${t('pw.rule')}</p><button class="b">${t('pw.set')}</button></form></section>`;
+  }
+  function recCard() {
+    const row = slot => {
+      const has = B.hasCode(sec.box, slot);
+      return `<div class="recrow"><div><b>${t('rec.who.' + slot)}</b><div class="small muted">${has ? t('rec.made', { d: esc(sec.box.codes[slot] || '') }) : t('rec.none')}</div></div>
+        <div class="row tight"><button class="b ghost" data-act="makeCode" data-slot="${slot}">${has ? t('rec.remake') : t('rec.make')}</button>${slot === 'help' && has ? `<button class="b ghost" data-act="dropCode">${t('rec.drop')}</button>` : ''}</div></div>`;
+    };
+    return `<section class="card"><h3>${t('rec.title')}</h3><p class="small">${t('rec.cardHelp')}</p>${row('ken')}${row('help')}<p class="muted small">${t('rec.remakeNote')}</p></section>`;
   }
 
   // ---------- スタッフの追加・編集 ----------
@@ -243,6 +292,7 @@
       <p class="ok">🔒 ${t('set.encrypted')}</p><p class="small">${t('set.local')}</p>
       <div class="row"><button class="b ghost" data-act="lock">${t('set.lockNow')}</button></div>
       <p class="muted small">${t('set.autoLock', { n: AUTO_LOCK_MIN })}</p></section>
+      ${recCard()}
       ${keepCard()}
       <section class="card"><h3>${t('set.backup')}</h3><p class="small">${t('set.backupHelp')}</p>
       <p class="small${M.backupDue(st) ? ' warntext' : ''}">${st.lastBackup ? t('backup.last', { d: esc(st.lastBackup) }) : t('backup.never')}</p>
@@ -255,6 +305,10 @@
       <section class="card"><h3>${t('set.excel')}</h3><p class="small">${t('set.excelHelp')}</p><button class="b" data-act="excel">${t('set.excelSave')}</button></section>
       <section class="card"><h3>${t('set.danger')}</h3><p class="small">${t('pw.warn')}</p><button class="b danger" data-act="wipe">${t('set.wipe')}</button></section>`;
   }
+  function viewSettingsDemo() {
+    return `<section class="card"><h2>${t('set.title')}</h2><p>${t('demo.setHelp')}</p>
+      <button class="b" data-act="endDemo">${t('demo.end')}</button></section>`;
+  }
   function viewSettingsOther() {
     return `<section class="card"><h2>${t('set.title')}</h2><p class="small">${t('set.localStaff')}</p>
       ${card ? `<button class="b danger" data-act="delCard">${t('code.delete')}</button>` : ''}</section>
@@ -265,7 +319,7 @@
   // ---------- 全体 ----------
   function tabsFor() {
     if (ui.focus) return [];
-    if (mode === 'ken') return [['ladder', 'tab.ladder', '▤'], ['check', 'tab.check', '✓'], ['me', 'tab.me', '☺'], ['settings', 'tab.settings', '⚙']];
+    if (mode === 'ken' || mode === 'demo') return [['ladder', 'tab.ladder', '▤'], ['check', 'tab.check', '✓'], ['me', 'tab.me', '☺'], ['settings', 'tab.settings', '⚙']];
     return [['ladder', 'tab.ladder', '▤'], ['mine', 'tab.mine', '☺'], ['settings', 'tab.settings', '⚙']];
   }
   function render() {
@@ -273,22 +327,25 @@
     doc.title = t('app.title');
     const tabs = tabsFor();
     if (!ui.focus && !tabs.some(x => x[0] === ui.tab)) ui.tab = 'ladder';
-    $('#top').innerHTML = `<div class="brand"><b>${t('app.title')}</b><span class="small">JOBY HAIR${mode === 'ken' ? ' ・ ' + t('mode.kenShort') : mode === 'staff' ? ' ・ ' + t('mode.staffShort') : ''}</span></div>
+    $('#top').innerHTML = `<div class="brand"><b>${t('app.title')}</b><span class="small">JOBY HAIR${mode === 'ken' ? ' ・ ' + t('mode.kenShort') : mode === 'staff' ? ' ・ ' + t('mode.staffShort') : mode === 'demo' ? ' ・ ' + t('demo.short') : ''}</span></div>
       <div class="langs" role="group" aria-label="Language">${[['vi', 'VI'], ['ja', '日本'], ['en', 'EN']].map(([k, n]) => `<button class="lang${k === lang ? ' on' : ''}" data-act="lang" data-l="${k}" aria-pressed="${k === lang}" lang="${k}">${n}</button>`).join('')}</div>`;
     $('#nav').className = 'nav n' + (tabs.length || 1);
     $('#nav').innerHTML = ui.focus
       ? `<button class="tab on" data-act="unfocus"><span aria-hidden="true">🔒</span>${t('focus.end')}</button>`
       : tabs.map(([k, key, ic]) => `<button class="tab${ui.tab === k ? ' on' : ''}" data-act="tab" data-t="${k}" aria-current="${ui.tab === k ? 'page' : 'false'}"><span aria-hidden="true">${ic}</span>${t(key)}</button>`).join('');
     let h;
-    if (ui.focus && st) h = viewMe();
+    if (mode === 'ken' && st && ui.reset) h = viewReset();
+    else if (mode === 'ken' && st && ui.code) h = viewCode();
+    else if (ui.focus && st) h = viewMe();
     else if (ui.tab === 'ladder') h = viewLadder();
     else if (ui.tab === 'mine') h = viewMine();
     else if (mode === 'ken' && (!sec.ring || !st)) h = viewGate();
-    else if (ui.tab === 'settings') h = mode === 'ken' ? viewSettingsKen() : viewSettingsOther();
+    else if (ui.tab === 'settings') h = mode === 'ken' ? viewSettingsKen() : mode === 'demo' ? viewSettingsDemo() : viewSettingsOther();
     else h = ui.tab === 'check' ? viewCheck() : viewMe();
-    $('#main').innerHTML = `<div id="msg" class="msg"></div>` + h;
+    const demoBar = mode === 'demo' ? `<p class="note warn demo">${t('demo.banner')} <button class="linkbtn" data-act="endDemo">${t('demo.end')}</button></p>` : '';
+    $('#main').innerHTML = `<div id="msg" class="msg"></div>` + demoBar + h;
     renderMsg();
-    $('#foot').textContent = mode === 'ken' ? t('app.foot') : t('app.footStaff');
+    $('#foot').textContent = mode === 'ken' ? t('app.foot') : mode === 'demo' ? t('demo.foot') : t('app.footStaff');
   }
 
   function download(name, data, type) {
@@ -307,26 +364,41 @@
     if (act === 'tab') { if (!ui.focus) go(b.dataset.t); return; }
     if (act === 'pickStaff') { if (mode === 'ken') return; setMode('staff'); go('mine'); return; }
     if (act === 'pickKen') { if (card && !(await ask(t('confirm.toKen')))) return; setMode('ken'); go('check'); return; }
-    if (act === 'pickReset') { if (sec.sealed) return; setMode(null); go('mine'); return; }
+    if (act === 'pickReset') { if (sec.box) return; setMode(null); go('mine'); return; }
     if (act === 'newCard' || act === 'delCard') {
       if (act === 'delCard' && !(await ask(t('confirm.delCard')))) return;
       card = null; ls.del(M.CARD_KEY); go('mine'); return;
     }
     if (act === 'wipe') {
       if (!(await ask(t('confirm.wipe')))) return;
-      ls.del(M.KEY); sec.sealed = null; lock(); flash(t('msg.wiped')); return;
+      ls.del(M.KEY); sec.box = null; lock(); flash(t('msg.wiped')); return;
     }
+    if (act === 'demo') { startDemo(); go('check'); return; }
+    if (act === 'endDemo') { endDemo(); go('ladder'); return; }
+    if (act === 'unfocus' && mode === 'demo') { ui.focus = null; go('me'); return; }
     if (act === 'unfocus') {
       const pw = await askPassword(t('focus.pw')); if (pw === null) return;
-      try { await sec.saving; await V.open(sec.sealed, pw); ui.focus = null; go('me'); }
-      catch (er) { flash(t('msg.badPw'), true); }
+      await sec.saving;
+      if (await B.checkPassword(sec.box, pw)) { ui.focus = null; go('me'); } else flash(t('msg.badPw'), true);
       return;
     }
     if (!st || ui.focus) return;
+    if (act === 'codeDone') { if (!(await ask(t('rec.confirmWritten')))) return; ui.code = null; go('settings'); return; }
+    if (ui.code || ui.reset) return;
+    if (act === 'makeCode' || act === 'dropCode') {
+      const slot = b.dataset.slot || 'help';
+      if (act === 'makeCode' && B.hasCode(sec.box, slot) && !(await ask(t('rec.confirmRemake')))) return;
+      if (act === 'dropCode' && !(await ask(t('rec.confirmDrop')))) return;
+      const pw = await askPassword(t('rec.pw')); if (pw === null) return;
+      await sec.saving;
+      if (!(await B.checkPassword(sec.box, pw))) { flash(t('msg.badPw'), true); return; }
+      if (act === 'dropCode') { await keep(box => B.dropCode(box, 'help')); render(); flash(t('rec.dropped')); return; }
+      await showNewCode(slot); return;
+    }
     const s = selected();
     if (act === 'sel') { ui.sel = b.dataset.id; render(); return; }
     if (act === 'focus') {
-      if (!sec.sealed) { await save(false); }
+      await save(false);
       ui.focus = b.dataset.id; render(); root.scrollTo(0, 0); return;
     }
     if (act === 'addStaff') { ui.form = { id: null }; render(); return; }
@@ -357,9 +429,10 @@
     }
     if (act === 'lock') { lock(); return; }
     if (act === 'backup') {
-      const env = await V.seal(st, sec.ring);
-      download(`ken-salon-roles-backup-${M.today()}.json`, JSON.stringify(env), 'application/json');
-      st.lastBackup = M.today(); save(false); render(); flash(t('msg.backedUp'));
+      // 鍵箱ごと書き出す：パスワードでも、回復コードでも開ける
+      st.lastBackup = M.today(); await save(false);
+      download(`ken-salon-roles-backup-${M.today()}.json`, JSON.stringify(sec.box), 'application/json');
+      render(); flash(t('msg.backedUp'));
       return;
     }
     if (act === 'excel') {
@@ -383,23 +456,45 @@
     }
     if (kind === 'unlock') {
       const pw = $('#pwIn').value;
-      try { const r = await V.open(sec.sealed, pw); st = M.normalize(r.obj); sec.ring = r.ring; sec.last = Date.now(); render(); askKeep(); }
-      catch (er) { flash(t('msg.badPw'), true); }
+      let r;
+      try { r = await B.openWithPassword(sec.box, pw); } catch (er) { flash(t('msg.badPw'), true); return; }
+      if (r.legacy) {
+        // 前の形（パスワードだけ）：鍵箱に作り直して、回復コードを作る
+        const c = await B.create(pw, M.normalize(r.obj));
+        startSession({ obj: r.obj, sess: c.sess }); await keep(() => c.box); await showNewCode('ken'); askKeep(); return;
+      }
+      startSession(r); render(); askKeep();
       return;
     }
-    if (kind === 'setpw' || kind === 'chpw') {
-      const ids = kind === 'setpw' ? ['pw1', 'pw2'] : ['pwc1', 'pwc2'];
+    if (kind === 'usecode') {
+      try { const r = await B.openWithCode(sec.box, $('#codeIn').value); startSession(r); ui.reset = { slot: r.slot }; render(); }
+      catch (er) { flash(t('rec.bad'), true); }
+      return;
+    }
+    if (kind === 'setpw' || kind === 'chpw' || kind === 'resetpw') {
+      const ids = { setpw: ['pw1', 'pw2'], chpw: ['pwc1', 'pwc2'], resetpw: ['rp1', 'rp2'] }[kind];
       const p1 = $('#' + ids[0]).value, p2 = $('#' + ids[1]).value;
       const errs = V.checkPassword(p1); if (p1 !== p2) errs.push('mismatch');
       if (errs.length) { flash(errs.map(x => t('pwerr.' + x)).join(' / '), true); return; }
       const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = t('pw.making');
+      const sess = { m: sec.m, ring: sec.ring };
       if (kind === 'chpw') {
-        try { await sec.saving; await V.open(sec.sealed, $('#pwc0').value); }
-        catch (er) { btn.disabled = false; btn.textContent = t('pwc.go'); flash(t('pwc.badCurrent'), true); return; }
-        sec.ring = await V.createKeyring(p1); await save(false); render(); flash(t('pwc.done'));
+        await sec.saving;
+        if (!(await B.checkPassword(sec.box, $('#pwc0').value))) { btn.disabled = false; btn.textContent = t('pwc.go'); flash(t('pwc.badCurrent'), true); return; }
+        await keep(box => B.setPassword(box, sess, p1)); render(); flash(t('pwc.done'));
         return;
       }
-      sec.ring = await V.createKeyring(p1); st = M.emptyState(); await save(false); render(); flash(t('msg.pwSet')); askKeep();
+      if (kind === 'resetpw') {
+        const slot = ui.reset.slot;
+        await keep(box => B.setPassword(box, sess, p1)); ui.reset = null;
+        // あなた用のコードを使ったら、作り直す（使ったコードは人に見られたかもしれないため）
+        if (slot === 'ken') { await showNewCode('ken'); flash(t('rec.newPwDone')); }
+        else { render(); flash(t('rec.newPwDone') + ' ' + t('rec.usedHelp')); }
+        return;
+      }
+      const c = await B.create(p1, M.emptyState());
+      startSession({ obj: M.emptyState(), sess: c.sess }); await keep(() => c.box);
+      await showNewCode('ken'); flash(t('msg.pwSet')); askKeep();
       return;
     }
     if (kind === 'staff' && st) {
@@ -416,11 +511,21 @@
     const file = e.target.files[0]; if (!file) return;
     try {
       const env = JSON.parse(await file.text());
-      if (!V.isSealed(env)) throw new Error('not-sealed');
+      if (!B.isBox(env) && !B.isLegacy(env)) throw new Error('not-sealed');
       const pw = await askPassword(t('pw.restore')); if (pw === null) return;
-      const r = await V.open(env, pw);
+      // パスワードで開けなければ、回復コードとして試す
+      let r, byCode = false;
+      try { r = await B.openWithPassword(env, pw); }
+      catch (e1) { if (!B.cleanCode(pw)) throw e1; r = await B.openWithCode(env, pw); byCode = true; }
       if (!(await ask(t('confirm.restore', { n: (r.obj.staff || []).length })))) return;
-      st = M.normalize(r.obj); sec.ring = r.ring; ui.sel = null; save(false); render(); flash(t('msg.restored'));
+      ui.sel = null;
+      if (r.legacy) {
+        const c = await B.create(pw, M.normalize(r.obj));
+        startSession({ obj: r.obj, sess: c.sess }); await keep(() => c.box); await showNewCode('ken'); flash(t('msg.restored')); return;
+      }
+      startSession(r); await keep(() => env);
+      if (byCode) ui.reset = { slot: r.slot };
+      render(); flash(t('msg.restored'));
     } catch (er) { flash(t('msg.restoreFail'), true); }
   });
 
@@ -432,6 +537,8 @@
   setInterval(lockIfIdle, 30000);
   if (mode === 'ken' || mode === 'staff') askKeep();
 
+  // URL の後ろに ?demo を付けると、デモで開く
+  if (/[?&]demo(=|&|$)/.test(root.location.search)) { startDemo(); ui.tab = 'check'; }
   render();
   root.KS_APP = { render };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

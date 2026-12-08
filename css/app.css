@@ -126,6 +126,9 @@ details summary { cursor: pointer; color: var(--warn); font-weight: 700; margin-
 
 /* 本人コード（読み上げ・打ち込みやすく） */
 .code { font: 800 26px/1.3 var(--mono); letter-spacing: .06em; background: var(--mustardbg); border: 2px dashed var(--ink); border-radius: 14px; padding: 12px; text-align: center; margin: 6px 0; user-select: all; white-space: nowrap; overflow-x: auto; }
+/* 回復コード：大きく。スマホの幅ではハイフンの後で折り返す */
+.code.big { font-size: 22px; white-space: normal; line-height: 1.5; }
+.recrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-top: 2px dashed var(--pink); }
 #cardIn { font: 800 20px var(--mono); letter-spacing: .05em; text-transform: uppercase; }
 
 /* 催促 */

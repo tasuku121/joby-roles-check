@@ -9,13 +9,14 @@
 <script src="../js/ladder.js"></script>
 <script src="../js/model.js"></script>
 <script src="../js/vault.js"></script>
+<script src="../js/lockbox.js"></script>
 <script src="../js/i18n.js"></script>
 <script src="../js/xlsx.js"></script>
 <script src="checks.js"></script>
 <script>
 (async () => {
   const get = p => fetch(p, { cache: 'no-store' }).then(r => r.ok ? r.text() : null).catch(() => null);
-  const files = ['js/app.js', 'js/model.js', 'js/ladder.js', 'js/i18n.js', 'js/vault.js', 'js/xlsx.js', 'sw.js', 'index.html'];
+  const files = ['js/app.js', 'js/model.js', 'js/ladder.js', 'js/i18n.js', 'js/vault.js', 'js/lockbox.js', 'js/xlsx.js', 'sw.js', 'index.html'];
   const src = {}; for (const f of files) src[f] = await get('../' + f);
   const hv = await get('../../../../apps/hr-eval/js/vault.js'), hx = await get('../../../../apps/hr-eval/js/xlsx.js');
   const out = document.getElementById('out');
