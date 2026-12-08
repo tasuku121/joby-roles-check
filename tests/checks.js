@@ -63,7 +63,7 @@
       ok(!M.promote(s, '2026-12-07'), 'そろう前に上がった');
       s.testOk = true; p = M.progress(s, '2026-12-07'); eq([p.ready, p.timeOk], [true, false], '期間の前でも試験とケンさんの判断で上がれる');
       ok(M.promote(s, '2026-12-07'));
-      eq([s.level, s.since, s.evalOk, s.testOk, s.history], [3, '2026-12-07', false, false, [{ level: 2, date: '2026-12-07', since: '2026-09-01', evalOk: true, testOk: true }]]);
+      eq([s.level, s.since, s.evalOk, s.testOk, s.history], [3, '2026-12-07', false, false, [{ level: 2, date: '2026-12-07', since: '2026-09-01', evalOk: true, testOk: true, payStep: null }]]);
       eq(M.progress(s, '2026-12-07').passedCount, 0, '次の段の項目は0から');
     });
     test('上げたのを取り消すと、上げる前に戻る（7日以内・その後に直していないときだけ）', () => {
@@ -294,6 +294,34 @@
       ok(!/salary|wage|lương\s*\d/i.test(a + ctx.src['js/model.js']), '給与の金額');
       const d = M.demoState('2026-12-07'); const b = M.reviewResult(d.staff[1].reviews[0]);
       ok(b.examOk && d.staff[2].reviews[0].period === '2026-1', 'デモの見本');
+    });
+    test('給与表の段階（号俸）：評価のあとの段階・上限5・2回上げない・取り消し・昇格で段階1', () => {
+      eq(L.PAY_STEPS, 5);
+      const s = M.newStaff({ name: 'Staff P', level: 2 }); eq(s.payStep, null, '初めは決めていない');
+      const r = M.reviewFor(s, '2026-2', true); const set = v => L.REVIEW_ITEMS.forEach((it, i) => M.setReview(r, it.id, 'ken', String(v[i])));
+      set([4, 4, 4, 4, 4]);
+      let p = M.payPlan(s, r); eq([p.now, p.after], [null, null], '段階が無ければ出さない'); ok(!M.applyPayStep(s, r));
+      M.setPayStep(s, '2'); p = M.payPlan(s, r); eq([p.now, p.after, p.raise], [2, 4, 2], '平均4.0で2段');
+      set([3, 3, 3, 3, 4]); eq(M.payPlan(s, r).after, 3, '平均3.2で1段');
+      set([2, 3, 3, 2, 3]); eq(M.payPlan(s, r).after, 2, '平均2.6で据え置き');
+      set([5, 5, 5, 5, 5]); M.setPayStep(s, 4); eq(M.payPlan(s, r).after, 5, '段階5で止まる');
+      ok(M.applyPayStep(s, r, '2026-12-20') && s.payStep === 5); eq(r.applied, { from: 4, to: 5, date: '2026-12-20' });
+      ok(!M.applyPayStep(s, r), '同じ評価で2回上げない'); eq(s.payStep, 5);
+      ok(M.undoPayStep(s, r) && s.payStep === 4 && !r.applied, '取り消し');
+      M.applyPayStep(s, r); M.setPayStep(s, 3); ok(!M.undoPayStep(s, r), 'あとで直したら取り消せない');
+      ['0', '6', '2.5', 'x', ''].forEach(v => { M.setPayStep(s, v); eq(s.payStep, null, v); });
+      // 昇格すると段階1。取り消すと元の段階
+      const q = M.newStaff({ name: 'Staff Q', level: 1, since: '2026-01-01', payStep: 5 });
+      L.stepFrom(1).items.forEach(it => M.setPassed(q, it.id, true, '2026-06-01')); q.evalOk = q.testOk = true;
+      ok(M.promote(q, '2026-12-01') && q.level === 2 && q.payStep === 1, '昇格で段階1');
+      ok(M.undoPromote(q, '2026-12-02') && q.level === 1 && q.payStep === 5, '取り消すと元の段階');
+      // 読み込み・Excel
+      const n = M.normalize({ staff: [{ name: 'Staff N', level: 3, payStep: 9, reviews: [{ period: '2026-2', applied: { from: 2, to: 3, date: '2026-12-01' } }, { period: '2026-1', applied: { from: 0, to: 3, date: 'x' } }] }] });
+      eq(n.staff[0].payStep, null); eq(n.staff[0].reviews[0].applied, { from: 2, to: 3, date: '2026-12-01' }); ok(!n.staff[0].reviews[1].applied, '壊れた記録は落とす');
+      const a = ctx.src['js/app.js'];
+      ok(/data-paystep/.test(a) && /data-act="rvPay"/.test(a) && /M\.applyPayStep\(s, r\)/.test(a), '画面');
+      ok(!('payStep' in M.decodeCard(M.encodeCard(q)).staff) || M.decodeCard(M.encodeCard(q)).staff.payStep === null, '本人コードに段階を入れない');
+      const d = M.demoState('2026-12-07'); eq(M.payPlan(d.staff[1], d.staff[1].reviews[0]).after, 3, 'デモB：段階2→3');
     });
 
     // 6. 外へ送らない・リポジトリに名前と給与を入れない

@@ -233,6 +233,17 @@
     if (x.ken !== null) {
       h += x.examOk ? `<p class="okbox">${t('rv.examOk')}</p>` : `<p class="muted">${t('rv.examNg')}</p>`;
       h += `<p class="small">${x.raise === 2 ? t('rv.raise2') : x.raise === 1 ? t('rv.raise1') : t('rv.raise0')}<br><span class="muted">${t('rv.raiseNote')}</span></p>`;
+      // 給与表の段階（号俸）：今 → 評価のあと
+      const p = M.payPlan(s, r);
+      if (p.applied) {
+        h += `<p class="ok small">✓ ${t('rv.payDone', { a: p.applied.from, b: p.applied.to, d: esc(p.applied.date) })}</p>`;
+        if (s.payStep === p.applied.to) h += `<button class="b ghost" data-act="rvPayUndo">${t('rv.payUndo')}</button>`;
+      } else if (p.now === null) h += `<p class="muted small">${t('rv.payNeedStep')}</p>`;
+      else {
+        h += `<p class="paybox"><b>${t('rv.payPlanV', { a: p.now, b: p.after })}</b></p>`;
+        if (p.after === L.PAY_STEPS) h += `<p class="muted small">${t('rv.pay5')}</p>`;
+        if (p.after > p.now && r.level === s.level) h += `<button class="b" data-act="rvPay">${t('rv.payApply', { n: p.after })}</button>`;
+      }
     }
     if (s.level < L.TOP && r.level === s.level) {
       if (s.evalOk) h += `<p class="ok small">✓ ${t('rv.checked')}</p>`;
@@ -253,6 +264,8 @@
       <div class="stack">
         <label>${t('rv.period')}<select data-rvp>${periods.map(x => `<option value="${x}"${x === p ? ' selected' : ''}>${esc(M.periodLabel(x, t))}${s.reviews.some(y => y.period === x) ? ' ✓' : ''}</option>`).join('')}</select></label>
         ${r.level !== s.level ? `<p class="note">${t('rv.atLevel', { lv: esc(r.level + ' ' + lvName(r.level)) })}</p>` : ''}
+        <label>${t('rv.payStep')}<select data-paystep><option value="">${t('rv.payUnset')}</option>${Array.from({ length: L.PAY_STEPS }, (_, i) => i + 1).map(n => `<option value="${n}"${s.payStep === n ? ' selected' : ''}>${t('rv.payStepV', { n })}</option>`).join('')}</select></label>
+        <p class="muted small">${t('rv.payHelp')}</p>
         <label>${t('rv.tasks')}<textarea data-rv="tasks" rows="2" maxlength="400">${esc(r.tasks)}</textarea></label>
       </div>
       <details class="small rvscale"><summary>${t('rv.scale')}</summary><ul>${L.REVIEW_SCALE.map(x => `<li><b>${x.n}</b>　${esc(tx(x.t))}</li>`).join('')}</ul><p>${esc(tx(L.REVIEW_BASICS))}</p></details>`;
@@ -447,6 +460,11 @@
     const s = selected();
     if (act === 'sel') { ui.sel = b.dataset.id; ui.period = null; render(); return; }
     if (act === 'rvToCheck' && s) { s.evalOk = true; save(); render(); flash(t('rv.toCheckDone')); return; }
+    if ((act === 'rvPay' || act === 'rvPayUndo') && s && $('#rvBox')) {
+      const r = M.reviewFor(s, $('#rvBox').dataset.period, false); if (!r) return;
+      if (act === 'rvPay' ? M.applyPayStep(s, r) : M.undoPayStep(s, r)) { save(); render(); flash(t(act === 'rvPay' ? 'rv.payApplied' : 'rv.payUndone', { n: s.payStep })); }
+      return;
+    }
     if (act === 'focus') {
       await save(false);
       ui.focus = b.dataset.id; render(); root.scrollTo(0, 0); return;
@@ -559,10 +577,15 @@
   doc.addEventListener('change', async e => {
     // 評価シート：期を変える・点や文を入れる（入れるたびに保存）
     const el = e.target;
-    if (st && !ui.focus && (el.matches('[data-rvp]') || el.matches('[data-rv]'))) {
+    if (st && !ui.focus && (el.matches('[data-rvp]') || el.matches('[data-rv]') || el.matches('[data-paystep]'))) {
       if (lockIfIdle()) return; sec.last = Date.now();
       if (el.matches('[data-rvp]')) { ui.period = el.value; render(); return; }
       const s = selected(), box = $('#rvBox'); if (!s || !box) return;
+      if (el.matches('[data-paystep]')) {
+        M.setPayStep(s, el.value); save();
+        $('#rvResult').innerHTML = rvResultHtml(s, M.reviewFor(s, box.dataset.period, false) || M.newReview(box.dataset.period, s.level));
+        return;
+      }
       const r = M.reviewFor(s, box.dataset.period, true);
       if (M.setReview(r, el.dataset.rv, el.dataset.f, el.value)) { save(); $('#rvResult').innerHTML = rvResultHtml(s, r); }
       return;

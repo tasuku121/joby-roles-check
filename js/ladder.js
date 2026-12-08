@@ -133,6 +133,8 @@
   const REVIEW_BASICS = ['「全員の基本」はこの5項目で見る。安全・衛生：手の衛生、掃除。お客様：あいさつ、お客様の情報。連携：Salon Hero、在庫、助け合い。進め方：時間、予約とメッセージ', 'The basics for everyone are checked inside these 5 items. Safety: hand hygiene, cleaning. Guests: greetings, guest information. Teamwork: Salon Hero, stock, helping each other. Work: time, bookings and messages', '"Quy định chung" được chấm trong 5 mục: an toàn (vệ sinh tay, dọn dẹp), khách (chào hỏi, thông tin khách), phối hợp (Salon Hero, tồn kho, giúp đỡ), tiến độ (giờ giấc, trả lời đặt lịch)'];
   // 平均を出すのに要る項目の数・受験の条件・昇給の段階（給与表のルール。金額はここに書かない）
   const REVIEW_RULE = { minItems: 4, examAvg: 3.5, examEach: 3, raise: [{ avg: 4.0, steps: 2 }, { avg: 3.0, steps: 1 }] };
+  // 給与表の段階（号俸）は、どの等級も1〜5。段階5より上は基本給を上げず、賞与で報いる。上がる（昇格）と段階1から
+  const PAY_STEPS = 5;
 
   const TOP = LEVELS.length;
   // 項目の版。STEPS の項目を足す・消す・並べ替えたら、1つ上げる（前に出した本人コードを「古い」と見分けるため。tests が見張る）
@@ -141,7 +143,7 @@
   const stepFrom = n => STEPS.find(s => s.from === n) || null;
   const allItems = () => STEPS.flatMap(s => s.items.map(it => Object.assign({ from: s.from }, it)));
 
-  const api = { LEVELS, STEPS, COMMON, NO_SALES_TARGET, COMMISSION, REVIEW_ITEMS, REVIEW_SCALE, REVIEW_BASICS, REVIEW_RULE, TOP, VERSION, level, stepFrom, allItems };
+  const api = { LEVELS, STEPS, COMMON, NO_SALES_TARGET, COMMISSION, REVIEW_ITEMS, REVIEW_SCALE, REVIEW_BASICS, REVIEW_RULE, PAY_STEPS, TOP, VERSION, level, stepFrom, allItems };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.HR = root.HR || {}).ladder = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

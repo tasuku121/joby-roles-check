@@ -1,6 +1,6 @@
 /* データの形と計算（画面を持たない。tests から直接試せる）
- * state = { v:1, staff:[{ id, name, level, since:'YYYY-MM-DD', passed:{ itemId:'YYYY-MM-DD' }, evalOk, testOk, history:[{ level, date }], reviews:[半期の評価] }] }
- * 名前はケンさんが端末で入れる。リポジトリには入れない。給与はまだ扱わない。 */
+ * state = { v:1, staff:[{ id, name, level, since:'YYYY-MM-DD', passed:{ itemId:'YYYY-MM-DD' }, evalOk, testOk, payStep:給与表の段階1〜5かnull, history:[{ level, date }], reviews:[半期の評価] }] }
+ * 名前はケンさんが端末で入れる。リポジトリには入れない。給与は段階（号俸）の番号だけで、金額は扱わない。 */
 (function (root) {
   'use strict';
   const L = (typeof module === 'object' && module.exports) ? require('./ladder.js') : root.HR.ladder;
@@ -14,9 +14,11 @@
   function clone(x) { return JSON.parse(JSON.stringify(x)); }
   function newId() { return 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
 
+  // 給与表の段階（号俸）1〜5。まだ決めていなければ null。金額は持たない
+  const stepOf = v => { const n = Number(v); return v !== null && v !== '' && Number.isInteger(n) && n >= 1 && n <= L.PAY_STEPS ? n : null; };
   function newStaff(o) {
     const lv = Math.min(L.TOP, Math.max(1, Number(o.level) || 1));
-    return { id: o.id || newId(), name: String(o.name || '').trim().slice(0, 60), level: lv, since: isoRe.test(o.since) ? o.since : today(), passed: {}, evalOk: false, testOk: false, history: [], reviews: [] };
+    return { id: o.id || newId(), name: String(o.name || '').trim().slice(0, 60), level: lv, since: isoRe.test(o.since) ? o.since : today(), payStep: stepOf(o.payStep), passed: {}, evalOk: false, testOk: false, history: [], reviews: [] };
   }
 
   // ---------- 半期の評価シート ----------
@@ -38,6 +40,8 @@
     if (isoRe.test(r.date)) o.date = r.date;
     o.tasks = text(r.tasks, LIM.tasks); o.note = text(r.note, LIM.note);
     for (const it of L.REVIEW_ITEMS) { const x = (r.items || {})[it.id] || {}; o.items[it.id] = { self: score(x.self), ken: score(x.ken), why: text(x.why, LIM.why) }; }
+    const a = r.applied;
+    if (a && stepOf(a.from) && stepOf(a.to) && isoRe.test(a.date)) o.applied = { from: a.from, to: a.to, date: a.date };
     return o;
   }
   // その期の評価（無ければ作って足す）
@@ -67,6 +71,31 @@
     if (ken.avg !== null) { raise = 0; for (const x of R.raise) if (ken.avg >= x.avg) { raise = x.steps; break; } }
     return { ken: ken.avg, kenCount: ken.count, self: self.avg, selfCount: self.count, examOk, raise };
   }
+  // 評価のあとの段階（号俸）。now は今の段階、after は評価で上がった後（段階5で止まる）
+  // applied：この評価で、もう段階を上げた（{ from, to, date }）。同じ評価で2回上げない
+  function payPlan(s, r) {
+    const x = reviewResult(r);
+    if (r.applied) return { now: r.applied.from, after: r.applied.to, raise: r.applied.to - r.applied.from, applied: r.applied };
+    const now = s.payStep;
+    const after = now === null || x.raise === null ? null : Math.min(L.PAY_STEPS, now + x.raise);
+    return { now, after, raise: x.raise, applied: null };
+  }
+  // 「段階を上げる」を押したとき。今の等級の評価で、段階が決まっていて、まだ上げていないときだけ
+  function applyPayStep(s, r, date) {
+    const p = payPlan(s, r);
+    if (p.applied || p.after === null || r.level !== s.level) return false;
+    r.applied = { from: p.now, to: p.after, date: date || today() };
+    s.payStep = p.after;
+    return true;
+  }
+  // 取り消し：その後に段階を直していないときだけ
+  function undoPayStep(s, r) {
+    if (!r.applied || s.payStep !== r.applied.to) return false;
+    s.payStep = r.applied.from; delete r.applied;
+    return true;
+  }
+  function setPayStep(s, v) { s.payStep = stepOf(v); return s; }
+
   // 「2026年 後期（7〜12月）」のような表示
   function periodLabel(p, t) { const [y, h] = p.split('-'); return t('rv.periodV', { y, h: h === '1' ? t('rv.h1') : t('rv.h2') }); }
 
@@ -82,7 +111,7 @@
       n.passed = {};
       if (s.passed && typeof s.passed === 'object') for (const k of Object.keys(s.passed)) if (isoRe.test(s.passed[k])) n.passed[k] = s.passed[k];
       n.evalOk = !!s.evalOk; n.testOk = !!s.testOk;
-      n.history = Array.isArray(s.history) ? s.history.filter(h => h && isoRe.test(h.date)).map(h => { const o = { level: Number(h.level) || 1, date: h.date }; if (isoRe.test(h.since)) o.since = h.since; if ('evalOk' in h) { o.evalOk = !!h.evalOk; o.testOk = !!h.testOk; } return o; }) : [];
+      n.history = Array.isArray(s.history) ? s.history.filter(h => h && isoRe.test(h.date)).map(h => { const o = { level: Number(h.level) || 1, date: h.date }; if (isoRe.test(h.since)) o.since = h.since; if ('evalOk' in h) { o.evalOk = !!h.evalOk; o.testOk = !!h.testOk; } if ('payStep' in h) o.payStep = stepOf(h.payStep); return o; }) : [];
       const seen = new Set();
       n.reviews = (Array.isArray(s.reviews) ? s.reviews : []).map(cleanReview).filter(r => r && !seen.has(r.period) && seen.add(r.period)).sort((a, b) => a.period < b.period ? 1 : -1);
       out.staff.push(n);
@@ -125,8 +154,9 @@
   function promote(s, date) {
     const p = progress(s, date);
     if (p.top || !p.ready) return false;
-    s.history.push({ level: s.level, date: date || today(), since: s.since, evalOk: !!s.evalOk, testOk: !!s.testOk });
-    s.level += 1; s.since = date || today(); s.evalOk = false; s.testOk = false;
+    s.history.push({ level: s.level, date: date || today(), since: s.since, evalOk: !!s.evalOk, testOk: !!s.testOk, payStep: s.payStep });
+    // 給与表のルール：新しい等級の段階1から（今の給与のほうが高ければ、ケンさんがすぐ上の段階に直す）
+    s.level += 1; s.since = date || today(); s.evalOk = false; s.testOk = false; if (s.payStep !== null) s.payStep = 1;
     return true;
   }
 
@@ -142,6 +172,7 @@
     const h = lastPromotion(s, asOf); if (!h) return false;
     s.history.pop();
     s.level = h.level; s.since = isoRe.test(h.since) ? h.since : s.since; s.evalOk = !!h.evalOk; s.testOk = !!h.testOk;
+    if ('payStep' in h) s.payStep = stepOf(h.payStep);
     return true;
   }
 
@@ -216,27 +247,27 @@
     ladderRows.push([{ v: tx(L.NO_SALES_TARGET), s: 'note' }]);
 
     const items = L.allItems();
-    const head = [t('x.name'), t('x.role'), t('x.since'), t('x.evalOk'), t('x.testOk')].concat(items.map(i => tx(i.t)));
+    const head = [t('x.name'), t('x.role'), t('x.payStep'), t('x.since'), t('x.evalOk'), t('x.testOk')].concat(items.map(i => tx(i.t)));
     const checkRows = [[{ v: t('x.checkTitle', { d: today() }), s: 'title' }], [], head.map(v => ({ v, s: 'head' }))];
     for (const s of st.staff) {
-      checkRows.push([s.name, s.level + ' ' + tx(L.level(s.level).name), { v: s.since, s: 'date' }, s.evalOk ? '✓' : '', s.testOk ? '✓' : '']
+      checkRows.push([s.name, s.level + ' ' + tx(L.level(s.level).name), s.payStep === null ? '' : s.payStep, { v: s.since, s: 'date' }, s.evalOk ? '✓' : '', s.testOk ? '✓' : '']
         .concat(items.map(i => s.passed[i.id] ? { v: s.passed[i.id], s: 'date' } : '')));
     }
     // 半期評価：1人1期で1行。ケンさんの点・平均・受験できるか（根拠と面談記録は長いので、1列ずつまとめる）
     const RI = L.REVIEW_ITEMS;
-    const rvHead = [t('x.name'), t('rv.periodCol'), t('x.level')].concat(RI.map(it => tx(it.name)), [t('rv.kenAvg'), t('rv.selfAvg'), t('rv.examCol'), t('rv.tasks'), t('rv.whyCol'), t('rv.note')]);
+    const rvHead = [t('x.name'), t('rv.periodCol'), t('x.level')].concat(RI.map(it => tx(it.name)), [t('rv.kenAvg'), t('rv.selfAvg'), t('rv.examCol'), t('rv.payCol'), t('rv.tasks'), t('rv.whyCol'), t('rv.note')]);
     const rvRows = [[{ v: t('x.reviewTitle', { d: today() }), s: 'title' }], [], rvHead.map(v => ({ v, s: 'head' }))];
     for (const s of st.staff) for (const r of s.reviews || []) {
       const res = reviewResult(r);
       rvRows.push([s.name, periodLabel(r.period, t), r.level + ' ' + tx(L.level(r.level).name)]
         .concat(RI.map(it => r.items[it.id].ken === null ? '' : r.items[it.id].ken),
-          [res.ken === null ? '' : res.ken, res.self === null ? '' : res.self, res.examOk ? '✓' : '', r.tasks,
+          [res.ken === null ? '' : res.ken, res.self === null ? '' : res.self, res.examOk ? '✓' : '', r.applied ? r.applied.from + ' → ' + r.applied.to : '', r.tasks,
             RI.filter(it => r.items[it.id].why).map(it => tx(it.name) + '：' + r.items[it.id].why).join(' / '), r.note]));
     }
     return [
       { name: t('x.ladderSheet'), rows: ladderRows, widths: [6, 20, 16, 60, 26, 60, 8, 22], freeze: { row: 3 } },
-      { name: t('x.checkSheet'), rows: checkRows, widths: [18, 22, 12, 10, 10].concat(items.map(() => 14)), freeze: { row: 3, col: 1 } },
-      { name: t('x.reviewSheet'), rows: rvRows, widths: [18, 14, 20].concat(RI.map(() => 10), [10, 10, 10, 40, 60, 60]), freeze: { row: 3, col: 1 } }
+      { name: t('x.checkSheet'), rows: checkRows, widths: [18, 22, 8, 12, 10, 10].concat(items.map(() => 14)), freeze: { row: 3, col: 1 } },
+      { name: t('x.reviewSheet'), rows: rvRows, widths: [18, 14, 20].concat(RI.map(() => 10), [10, 10, 10, 10, 40, 60, 60]), freeze: { row: 3, col: 1 } }
     ];
   }
 
@@ -252,10 +283,10 @@
     };
     const staff = [
       mk('demo-a', 1, 3, [['s1-shampoo', 1]]),
-      mk('demo-b', 2, 7, [['s2-check', 4], ['s2-treatment', 3], ['s2-mix', 2], ['s2-product', 1]], { evalOk: true, testOk: true }),
-      mk('demo-c', 3, 5, [['s3-color', 2], ['s3-homecare', 1]]),
-      mk('demo-d', 4, 14, [['s4-counsel', 6], ['s4-cut', 4], ['s4-colordesign', 3], ['s4-bleach', 2], ['s4-perm', 1]], { evalOk: true }),
-      mk('demo-e', 5, 30, [])
+      mk('demo-b', 2, 7, [['s2-check', 4], ['s2-treatment', 3], ['s2-mix', 2], ['s2-product', 1]], { evalOk: true, testOk: true, payStep: 2 }),
+      mk('demo-c', 3, 5, [['s3-color', 2], ['s3-homecare', 1]], { payStep: 1 }),
+      mk('demo-d', 4, 14, [['s4-counsel', 6], ['s4-cut', 4], ['s4-colordesign', 3], ['s4-bleach', 2], ['s4-perm', 1]], { evalOk: true, payStep: 4 }),
+      mk('demo-e', 5, 30, [], { payStep: 5 })
     ];
     // 評価シートの見本：B は受験できる点、C は途中まで（前の期）
     const fill = (s, period, ken, self, why) => {
@@ -270,7 +301,7 @@
   }
 
   const api = { KEY, LANG_KEY, MODE_KEY, CARD_KEY, today, emptyState, clone, newStaff, normalize, monthsBetween, progress, setPassed, promote, lastPromotion, undoPromote, encodeCard, decodeCard, backupDue, exportSheets, demoState,
-    periodOf, prevPeriod, periodLabel, newReview, reviewFor, setReview, reviewResult };
+    periodOf, prevPeriod, periodLabel, newReview, reviewFor, setReview, reviewResult, payPlan, applyPayStep, undoPayStep, setPayStep };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.HR = root.HR || {}).model = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

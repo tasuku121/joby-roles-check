@@ -151,3 +151,4 @@ details summary { cursor: pointer; color: var(--warn); font-weight: 700; margin-
 .rvitem select { font-size: 18px; font-weight: 800; }
 .rvscale ul { padding-left: 4px; list-style: none; } .rvscale li { margin: 4px 0; }
 #rvResult { border: 2px dashed var(--ink); border-radius: 14px; padding: 8px 12px; background: var(--mustardbg); margin-bottom: 10px; }
+.paybox { background: var(--panel); border: 2px solid var(--ink); border-radius: 12px; padding: 8px 12px; margin: 6px 0; }
