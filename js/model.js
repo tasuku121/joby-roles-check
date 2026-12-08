@@ -1,5 +1,5 @@
 /* データの形と計算（画面を持たない。tests から直接試せる）
- * state = { v:1, staff:[{ id, name, level, since:'YYYY-MM-DD', passed:{ itemId:'YYYY-MM-DD' }, evalOk, testOk, history:[{ level, date }] }] }
+ * state = { v:1, staff:[{ id, name, level, since:'YYYY-MM-DD', passed:{ itemId:'YYYY-MM-DD' }, evalOk, testOk, history:[{ level, date }], reviews:[半期の評価] }] }
  * 名前はケンさんが端末で入れる。リポジトリには入れない。給与はまだ扱わない。 */
 (function (root) {
   'use strict';
@@ -16,8 +16,59 @@
 
   function newStaff(o) {
     const lv = Math.min(L.TOP, Math.max(1, Number(o.level) || 1));
-    return { id: o.id || newId(), name: String(o.name || '').trim().slice(0, 60), level: lv, since: isoRe.test(o.since) ? o.since : today(), passed: {}, evalOk: false, testOk: false, history: [] };
+    return { id: o.id || newId(), name: String(o.name || '').trim().slice(0, 60), level: lv, since: isoRe.test(o.since) ? o.since : today(), passed: {}, evalOk: false, testOk: false, history: [], reviews: [] };
   }
+
+  // ---------- 半期の評価シート ----------
+  // review = { period:'2026-2'（年-前期1/後期2）, level, date, tasks, items:{ finish:{ self, ken, why }, ... }, note }
+  // 点は 1〜5 か null（見る機会が無かった）。給与の金額は持たない
+  const periodRe = /^\d{4}-[12]$/;
+  const LIM = { tasks: 400, why: 200, note: 1500 };
+  function periodOf(date) { const d = isoRe.test(date) ? date : today(); return d.slice(0, 4) + '-' + (Number(d.slice(5, 7)) <= 6 ? 1 : 2); }
+  function prevPeriod(p) { const [y, h] = p.split('-').map(Number); return h === 2 ? y + '-1' : (y - 1) + '-2'; }
+  const score = v => { const n = Number(v); return v !== null && v !== '' && Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
+  const text = (v, n) => String(v == null ? '' : v).slice(0, n);
+  function newReview(period, level) {
+    const items = {}; for (const it of L.REVIEW_ITEMS) items[it.id] = { self: null, ken: null, why: '' };
+    return { period: periodRe.test(period) ? period : periodOf(), level: Math.min(L.TOP, Math.max(1, Number(level) || 1)), date: today(), tasks: '', items, note: '' };
+  }
+  function cleanReview(r) {
+    if (!r || !periodRe.test(r.period)) return null;
+    const o = newReview(r.period, r.level);
+    if (isoRe.test(r.date)) o.date = r.date;
+    o.tasks = text(r.tasks, LIM.tasks); o.note = text(r.note, LIM.note);
+    for (const it of L.REVIEW_ITEMS) { const x = (r.items || {})[it.id] || {}; o.items[it.id] = { self: score(x.self), ken: score(x.ken), why: text(x.why, LIM.why) }; }
+    return o;
+  }
+  // その期の評価（無ければ作って足す）
+  function reviewFor(s, period, create) {
+    let r = s.reviews.find(x => x.period === period);
+    if (!r && create) { r = newReview(period, s.level); s.reviews.push(r); s.reviews.sort((a, b) => a.period < b.period ? 1 : -1); }
+    return r || null;
+  }
+  // 1つの欄を書き換える（画面から。値は確かめてから入れる）
+  function setReview(r, item, field, value) {
+    if (item === 'tasks' || item === 'note') { r[item] = text(value, LIM[item]); }
+    else if (r.items[item] && (field === 'self' || field === 'ken')) r.items[item][field] = score(value);
+    else if (r.items[item] && field === 'why') r.items[item].why = text(value, LIM.why);
+    else return false;
+    r.date = today(); return true;
+  }
+  // 平均（4項目以上で出す。小数1桁）・受験できるか・昇給の段階（給与表のルール）
+  function avgOf(r, who) {
+    const v = L.REVIEW_ITEMS.map(it => r.items[it.id][who]).filter(n => n !== null);
+    const avg = v.length >= L.REVIEW_RULE.minItems ? Math.round(v.reduce((a, b) => a + b, 0) * 10 / v.length) / 10 : null;
+    return { avg, count: v.length, min: v.length ? Math.min.apply(null, v) : null };
+  }
+  function reviewResult(r) {
+    const R = L.REVIEW_RULE, ken = avgOf(r, 'ken'), self = avgOf(r, 'self');
+    const examOk = ken.avg !== null && ken.avg >= R.examAvg && ken.min >= R.examEach;
+    let raise = null;
+    if (ken.avg !== null) { raise = 0; for (const x of R.raise) if (ken.avg >= x.avg) { raise = x.steps; break; } }
+    return { ken: ken.avg, kenCount: ken.count, self: self.avg, selfCount: self.count, examOk, raise };
+  }
+  // 「2026年 後期（7〜12月）」のような表示
+  function periodLabel(p, t) { const [y, h] = p.split('-'); return t('rv.periodV', { y, h: h === '1' ? t('rv.h1') : t('rv.h2') }); }
 
   // 読み込んだデータを、壊れていても使える形にそろえる
   function normalize(st) {
@@ -32,6 +83,8 @@
       if (s.passed && typeof s.passed === 'object') for (const k of Object.keys(s.passed)) if (isoRe.test(s.passed[k])) n.passed[k] = s.passed[k];
       n.evalOk = !!s.evalOk; n.testOk = !!s.testOk;
       n.history = Array.isArray(s.history) ? s.history.filter(h => h && isoRe.test(h.date)).map(h => { const o = { level: Number(h.level) || 1, date: h.date }; if (isoRe.test(h.since)) o.since = h.since; if ('evalOk' in h) { o.evalOk = !!h.evalOk; o.testOk = !!h.testOk; } return o; }) : [];
+      const seen = new Set();
+      n.reviews = (Array.isArray(s.reviews) ? s.reviews : []).map(cleanReview).filter(r => r && !seen.has(r.period) && seen.add(r.period)).sort((a, b) => a.period < b.period ? 1 : -1);
       out.staff.push(n);
     }
     return out;
@@ -169,9 +222,21 @@
       checkRows.push([s.name, s.level + ' ' + tx(L.level(s.level).name), { v: s.since, s: 'date' }, s.evalOk ? '✓' : '', s.testOk ? '✓' : '']
         .concat(items.map(i => s.passed[i.id] ? { v: s.passed[i.id], s: 'date' } : '')));
     }
+    // 半期評価：1人1期で1行。ケンさんの点・平均・受験できるか（根拠と面談記録は長いので、1列ずつまとめる）
+    const RI = L.REVIEW_ITEMS;
+    const rvHead = [t('x.name'), t('rv.periodCol'), t('x.level')].concat(RI.map(it => tx(it.name)), [t('rv.kenAvg'), t('rv.selfAvg'), t('rv.examCol'), t('rv.tasks'), t('rv.whyCol'), t('rv.note')]);
+    const rvRows = [[{ v: t('x.reviewTitle', { d: today() }), s: 'title' }], [], rvHead.map(v => ({ v, s: 'head' }))];
+    for (const s of st.staff) for (const r of s.reviews || []) {
+      const res = reviewResult(r);
+      rvRows.push([s.name, periodLabel(r.period, t), r.level + ' ' + tx(L.level(r.level).name)]
+        .concat(RI.map(it => r.items[it.id].ken === null ? '' : r.items[it.id].ken),
+          [res.ken === null ? '' : res.ken, res.self === null ? '' : res.self, res.examOk ? '✓' : '', r.tasks,
+            RI.filter(it => r.items[it.id].why).map(it => tx(it.name) + '：' + r.items[it.id].why).join(' / '), r.note]));
+    }
     return [
       { name: t('x.ladderSheet'), rows: ladderRows, widths: [6, 20, 16, 60, 26, 60, 8, 22], freeze: { row: 3 } },
-      { name: t('x.checkSheet'), rows: checkRows, widths: [18, 22, 12, 10, 10].concat(items.map(() => 14)), freeze: { row: 3, col: 1 } }
+      { name: t('x.checkSheet'), rows: checkRows, widths: [18, 22, 12, 10, 10].concat(items.map(() => 14)), freeze: { row: 3, col: 1 } },
+      { name: t('x.reviewSheet'), rows: rvRows, widths: [18, 14, 20].concat(RI.map(() => 10), [10, 10, 10, 40, 60, 60]), freeze: { row: 3, col: 1 } }
     ];
   }
 
@@ -185,16 +250,27 @@
       passed.forEach(([item, m]) => setPassed(s, item, true, ago(m)));
       return Object.assign(s, flags || {});
     };
-    return { v: 1, staff: [
+    const staff = [
       mk('demo-a', 1, 3, [['s1-shampoo', 1]]),
       mk('demo-b', 2, 7, [['s2-check', 4], ['s2-treatment', 3], ['s2-mix', 2], ['s2-product', 1]], { evalOk: true, testOk: true }),
       mk('demo-c', 3, 5, [['s3-color', 2], ['s3-homecare', 1]]),
       mk('demo-d', 4, 14, [['s4-counsel', 6], ['s4-cut', 4], ['s4-colordesign', 3], ['s4-bleach', 2], ['s4-perm', 1]], { evalOk: true }),
       mk('demo-e', 5, 30, [])
-    ] };
+    ];
+    // 評価シートの見本：B は受験できる点、C は途中まで（前の期）
+    const fill = (s, period, ken, self, why) => {
+      const r = reviewFor(s, period, true);
+      L.REVIEW_ITEMS.forEach((it, i) => { r.items[it.id].ken = ken[i]; r.items[it.id].self = self[i]; r.items[it.id].why = why[i] || ''; });
+      r.date = b; return r;
+    };
+    const p = periodOf(b);
+    fill(staff[1], p, [4, 4, 3, 4, 3], [3, 4, 3, 3, 3], ['Treatment OK', '', 'Product talk: practice']).tasks = 'Shampoo, treatment';
+    fill(staff[2], prevPeriod(p), [3, 3, 3, null, 2], [4, 3, 3, null, 3], ['', '', '', '', 'Late twice']);
+    return { v: 1, staff };
   }
 
-  const api = { KEY, LANG_KEY, MODE_KEY, CARD_KEY, today, emptyState, clone, newStaff, normalize, monthsBetween, progress, setPassed, promote, lastPromotion, undoPromote, encodeCard, decodeCard, backupDue, exportSheets, demoState };
+  const api = { KEY, LANG_KEY, MODE_KEY, CARD_KEY, today, emptyState, clone, newStaff, normalize, monthsBetween, progress, setPassed, promote, lastPromotion, undoPromote, encodeCard, decodeCard, backupDue, exportSheets, demoState,
+    periodOf, prevPeriod, periodLabel, newReview, reviewFor, setReview, reviewResult };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.HR = root.HR || {}).model = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

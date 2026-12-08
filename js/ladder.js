@@ -109,6 +109,31 @@
   const NO_SALES_TARGET = ['店販の売上の金額は、上がる条件に入れません。見るのは「商品を説明し、提案できるか」です。', 'Retail sales amounts are not a condition for moving up. What counts is whether you can explain and suggest products.', 'Doanh số bán sản phẩm không phải là điều kiện lên bậc. Điều được xem là bạn có giải thích và tư vấn sản phẩm được hay không.'];
   const COMMISSION = ['店販の歩合あり（率は未定）', 'Commission on retail sales (rate to be decided)', 'Có hoa hồng bán sản phẩm (tỷ lệ chưa quyết định)'];
 
+  // 半期の評価シート（スプレッドシート「個人評価」案11 と同じ5項目）。点は1〜5、3が標準。見る機会が無かった項目は空のまま
+  const REVIEW_ITEMS = [
+    { id: 'finish', name: ['仕上がり', 'Results', 'Kết quả'],
+      point: ['任された施術や準備を、「技術の基準」どおりに仕上げたか', 'Did they finish the services and preparation they were given to the skill standard?', 'Đã hoàn thành dịch vụ, khâu chuẩn bị đúng "tiêu chuẩn kỹ thuật" chưa?'] },
+    { id: 'safety', name: ['安全・衛生', 'Safety and hygiene', 'An toàn, vệ sinh'],
+      point: ['「安全のために必ずすること」と消毒を守ったか。異常があれば、止めて確認したか', 'Did they follow the safety musts and disinfection? Did they stop and check when something was wrong?', 'Đã làm đúng phần "bắt buộc để an toàn" và khử trùng chưa? Có dừng lại kiểm tra khi thấy bất thường không?'] },
+    { id: 'guest', name: ['お客様への対応', 'Guest care', 'Phục vụ khách'],
+      point: ['お客様に声をかけ、希望や困りごとを聞き取れたか', 'Did they talk to guests and listen to their wishes and worries?', 'Đã chủ động hỏi và lắng nghe mong muốn, khó khăn của khách chưa?'],
+      from3: ['等級3以上は、商品を説明し、提案できたかも見る', 'From level 3: also check whether they could explain and suggest products', 'Từ bậc 3: xem thêm có giới thiệu, tư vấn sản phẩm được không'] },
+    { id: 'team', name: ['スタッフとの連携', 'Teamwork', 'Phối hợp'],
+      point: ['次の担当者が動けるよう、準備・引き継ぎ・記録をしたか', 'Did they prepare, hand over and record so the next person could work?', 'Đã chuẩn bị, bàn giao, ghi chép để người tiếp theo làm được chưa?'] },
+    { id: 'pace', name: ['担当した仕事の進め方', 'Managing their work', 'Tiến độ công việc'],
+      point: ['予定に合わせて進め、遅れそうな時は早めに伝えたか', 'Did they keep to the plan and say early when running late?', 'Đã làm đúng tiến độ và báo sớm khi có thể chậm chưa?'] }
+  ];
+  const REVIEW_SCALE = [
+    { n: 5, t: ['店のお手本。後輩に教え、良いやり方を店に広げている。めったに付かない。付けるときは根拠を書く', 'A model for the salon: teaches juniors and spreads good ways of working. Rare; write the reason when you give it', 'Là tấm gương của tiệm: hướng dẫn đàn em, lan tỏa cách làm tốt. Điểm rất hiếm, khi chấm phải ghi rõ căn cứ'] },
+    { n: 4, t: ['標準を続けたうえで、頼まれる前に動ける。仕上がりは「練習中の技術」も、見守りがあればできる', 'Keeps the standard and acts before being asked. For results: can do skills still in practice when someone watches', 'Vượt chuẩn: chủ động làm trước khi được nhắc. Với mục kết quả: làm được kỹ thuật đang học khi có người theo dõi'] },
+    { n: 3, t: ['今の等級の基準どおりに、1人で安定してできる（標準）', 'Does it alone, steadily, to the standard of their current level (standard)', 'Tự làm ổn định, đúng tiêu chuẩn của bậc hiện tại (đạt chuẩn)'] },
+    { n: 2, t: ['ときどき手助けが必要。または、直しが時々ある', 'Sometimes needs help, or sometimes has to redo work', 'Đôi khi cần hỗ trợ, hoặc thỉnh thoảng phải sửa lại'] },
+    { n: 1, t: ['手助けがないと、基準どおりにできないことが多い', 'Often cannot meet the standard without help', 'Thường cần người hỗ trợ mới làm đúng tiêu chuẩn'] }
+  ];
+  const REVIEW_BASICS = ['「全員の基本」はこの5項目で見る。安全・衛生：手の衛生、掃除。お客様：あいさつ、お客様の情報。連携：Salon Hero、在庫、助け合い。進め方：時間、予約とメッセージ', 'The basics for everyone are checked inside these 5 items. Safety: hand hygiene, cleaning. Guests: greetings, guest information. Teamwork: Salon Hero, stock, helping each other. Work: time, bookings and messages', '"Quy định chung" được chấm trong 5 mục: an toàn (vệ sinh tay, dọn dẹp), khách (chào hỏi, thông tin khách), phối hợp (Salon Hero, tồn kho, giúp đỡ), tiến độ (giờ giấc, trả lời đặt lịch)'];
+  // 平均を出すのに要る項目の数・受験の条件・昇給の段階（給与表のルール。金額はここに書かない）
+  const REVIEW_RULE = { minItems: 4, examAvg: 3.5, examEach: 3, raise: [{ avg: 4.0, steps: 2 }, { avg: 3.0, steps: 1 }] };
+
   const TOP = LEVELS.length;
   // 項目の版。STEPS の項目を足す・消す・並べ替えたら、1つ上げる（前に出した本人コードを「古い」と見分けるため。tests が見張る）
   const VERSION = 1;
@@ -116,7 +141,7 @@
   const stepFrom = n => STEPS.find(s => s.from === n) || null;
   const allItems = () => STEPS.flatMap(s => s.items.map(it => Object.assign({ from: s.from }, it)));
 
-  const api = { LEVELS, STEPS, COMMON, NO_SALES_TARGET, COMMISSION, TOP, VERSION, level, stepFrom, allItems };
+  const api = { LEVELS, STEPS, COMMON, NO_SALES_TARGET, COMMISSION, REVIEW_ITEMS, REVIEW_SCALE, REVIEW_BASICS, REVIEW_RULE, TOP, VERSION, level, stepFrom, allItems };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.HR = root.HR || {}).ladder = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -139,3 +139,15 @@ details summary { cursor: pointer; color: var(--warn); font-weight: 700; margin-
 
 @media (prefers-reduced-motion: reduce) { .b, .pick { transition: none; } }
 .nw { white-space: nowrap; }
+
+/* 半期の評価シート */
+.nav.n5 { grid-template-columns: repeat(5, 1fr); } .nav.n5 .tab { font-size: 11px; }
+.rvitem { border: 2px solid var(--ink); border-radius: 14px; padding: 8px 12px 12px; margin: 10px 0 0; background: #fff; min-width: 0; }
+.rvitem legend { font-weight: 800; padding: 0 6px; background: var(--pinkbg); border: 2px solid var(--ink); border-radius: 999px; }
+.rvscores { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+.rvscores label, .rvwhy { display: grid; gap: 4px; font-size: 13px; font-weight: 700; }
+.rvwhy { margin-top: 8px; }
+.rvitem select, .rvitem input, .stack textarea { min-height: 46px; padding: 8px 12px; border: 2px solid var(--ink); border-radius: 12px; background: #fff; width: 100%; font: inherit; color: inherit; }
+.rvitem select { font-size: 18px; font-weight: 800; }
+.rvscale ul { padding-left: 4px; list-style: none; } .rvscale li { margin: 4px 0; }
+#rvResult { border: 2px dashed var(--ink); border-radius: 14px; padding: 8px 12px; background: var(--mustardbg); margin-bottom: 10px; }

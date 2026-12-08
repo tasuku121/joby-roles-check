@@ -29,7 +29,8 @@
   // box：保存してある鍵箱（js/lockbox.js）。ring と m：開いている間だけ持つ中の鍵
   const sec = { ring: null, m: null, box: null, last: Date.now(), saving: Promise.resolve() };
   // code：いま見せている回復コード（保存しない）。reset：回復コードで開いた後、新しいパスワードを決めるまで
-  const ui = { tab: 'ladder', sel: null, form: null, focus: null, msg: '', code: null, reset: null };
+  // period：評価シートで開いている期（'2026-2' など）
+  const ui = { tab: 'ladder', sel: null, form: null, focus: null, msg: '', code: null, reset: null, period: null };
   try { const raw = ls.get(M.KEY); if (raw) { const env = JSON.parse(raw); if (B.isBox(env) || B.isLegacy(env)) sec.box = env; } } catch (e) {}
   let mode = sec.box ? 'ken' : (['ken', 'staff'].includes(ls.get(M.MODE_KEY)) ? ls.get(M.MODE_KEY) : null);
   let card = null;                     // スタッフのスマホ：自分の本人コード
@@ -212,11 +213,59 @@
         <span class="st">${p.timeOk ? t('check.timeOk') : t('check.timeLeft', { n: p.monthsLeft })}</span></div></li>
       <li><button class="tick${p.evalOk ? ' on' : ''}" data-act="flag" data-k="evalOk" aria-pressed="${p.evalOk}"><span class="box" aria-hidden="true">${p.evalOk ? '✓' : ''}</span><span class="lbl">${t('check.eval')}</span><span class="st">${p.evalOk ? t('check.yes') : t('check.notYet')}</span></button></li>
       <li><button class="tick${p.testOk ? ' on' : ''}" data-act="flag" data-k="testOk" aria-pressed="${p.testOk}"><span class="box" aria-hidden="true">${p.testOk ? '✓' : ''}</span><span class="lbl">${t('check.test')}：${esc(tx(p.step.test))}</span><span class="st">${p.testOk ? t('check.yes') : t('check.notYet')}</span></button></li>
-    </ul>`;
+    </ul><p class="small"><button class="linkbtn" data-act="tab" data-t="eval">${t('rv.open')}</button></p>`;
     h += p.ready
       ? `<p class="okbox">${t('check.ready', { to: esc(lvName(p.next)) })}${p.timeOk ? '' : '<br>' + t('check.earlyNote')}</p><button class="b big" data-act="promote" data-id="${s.id}">${t('check.promote', { to: esc(lvName(p.next)) })}</button>`
       : `<p class="muted">${t('check.notReady')}</p>`;
     return h + '</section>';
+  }
+
+  // ---------- 画面：半期の評価シート（スプレッドシート「個人評価」と同じ形。入れるたびに保存） ----------
+  const num1 = n => { const s = n.toFixed(1); return lang === 'vi' ? s.replace('.', ',') : s; };
+  function rvPeriods(s) {
+    const cur = M.periodOf(M.today());
+    return [...new Set([cur, M.prevPeriod(cur)].concat(s.reviews.map(r => r.period)))].sort().reverse();
+  }
+  function rvResultHtml(s, r) {
+    const x = M.reviewResult(r);
+    let h = `<p><b>${x.ken === null ? t('rv.needMore', { n: L.REVIEW_RULE.minItems, c: x.kenCount }) : t('rv.kenAvgV', { a: num1(x.ken), c: x.kenCount })}</b></p>
+      <p class="small">${t('rv.selfAvgV', { a: x.self === null ? '—' : num1(x.self), c: x.selfCount })}</p>`;
+    if (x.ken !== null) {
+      h += x.examOk ? `<p class="okbox">${t('rv.examOk')}</p>` : `<p class="muted">${t('rv.examNg')}</p>`;
+      h += `<p class="small">${x.raise === 2 ? t('rv.raise2') : x.raise === 1 ? t('rv.raise1') : t('rv.raise0')}<br><span class="muted">${t('rv.raiseNote')}</span></p>`;
+    }
+    if (s.level < L.TOP && r.level === s.level) {
+      if (s.evalOk) h += `<p class="ok small">✓ ${t('rv.checked')}</p>`;
+      else if (x.examOk) h += `<button class="b" data-act="rvToCheck">${t('rv.toCheck')}</button>`;
+    }
+    return h + `<p class="muted small">${t('rv.useKen')}</p>`;
+  }
+  function viewEval() {
+    let h = `<section class="card"><h2>${t('rv.title')}</h2><p class="small">${t('rv.lead')}</p>${staffChips()}</section>`;
+    const s = selected(); if (!s) return h;
+    const periods = rvPeriods(s);
+    const p = periods.includes(ui.period) ? ui.period : periods[0];
+    // まだ無い期は、何か入れた時に作る（開いただけでは記録を増やさない）
+    const r = M.reviewFor(s, p, false) || M.newReview(p, s.level);
+    const sel = (id, who) => `<select data-rv="${id}" data-f="${who}" aria-label="${esc(tx(L.REVIEW_ITEMS.find(i => i.id === id).name) + ' ・ ' + t(who === 'ken' ? 'rv.ken' : 'rv.self'))}"><option value="">—</option>${[5, 4, 3, 2, 1].map(n => `<option value="${n}"${r.items[id][who] === n ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
+    h += `<section class="card" id="rvBox" data-period="${p}">
+      <div class="head"><div>${badge(s.level)} <b>${esc(s.name)}</b> ・ ${esc(lvName(s.level))}</div></div>
+      <div class="stack">
+        <label>${t('rv.period')}<select data-rvp>${periods.map(x => `<option value="${x}"${x === p ? ' selected' : ''}>${esc(M.periodLabel(x, t))}${s.reviews.some(y => y.period === x) ? ' ✓' : ''}</option>`).join('')}</select></label>
+        ${r.level !== s.level ? `<p class="note">${t('rv.atLevel', { lv: esc(r.level + ' ' + lvName(r.level)) })}</p>` : ''}
+        <label>${t('rv.tasks')}<textarea data-rv="tasks" rows="2" maxlength="400">${esc(r.tasks)}</textarea></label>
+      </div>
+      <details class="small rvscale"><summary>${t('rv.scale')}</summary><ul>${L.REVIEW_SCALE.map(x => `<li><b>${x.n}</b>　${esc(tx(x.t))}</li>`).join('')}</ul><p>${esc(tx(L.REVIEW_BASICS))}</p></details>`;
+    for (const it of L.REVIEW_ITEMS) {
+      h += `<fieldset class="rvitem"><legend>${esc(tx(it.name))}</legend>
+        <p class="small">${esc(tx(it.point))}${it.from3 && r.level >= 3 ? `<br><b>${esc(tx(it.from3))}</b>` : ''}</p>
+        <div class="rvscores"><label>${t('rv.self')}${sel(it.id, 'self')}</label><label>${t('rv.ken')}${sel(it.id, 'ken')}</label></div>
+        <label class="rvwhy">${t('rv.why')}<input data-rv="${it.id}" data-f="why" maxlength="200" autocomplete="off" value="${esc(r.items[it.id].why)}"></label></fieldset>`;
+    }
+    h += `<h3>${t('rv.result')}</h3><div id="rvResult" aria-live="polite">${rvResultHtml(s, r)}</div>
+      <div class="stack"><label>${t('rv.note')}<textarea data-rv="note" rows="4" maxlength="1500">${esc(r.note)}</textarea></label></div>
+      <p class="muted small">${t('rv.autosave')}</p></section>`;
+    return h;
   }
 
   // ---------- 1人分の進み具合（ケンさんの端末でも、スタッフのスマホでも同じ形で出す） ----------
@@ -319,7 +368,7 @@
   // ---------- 全体 ----------
   function tabsFor() {
     if (ui.focus) return [];
-    if (mode === 'ken' || mode === 'demo') return [['ladder', 'tab.ladder', '▤'], ['check', 'tab.check', '✓'], ['me', 'tab.me', '☺'], ['settings', 'tab.settings', '⚙']];
+    if (mode === 'ken' || mode === 'demo') return [['ladder', 'tab.ladder', '▤'], ['check', 'tab.check', '✓'], ['eval', 'tab.eval', '★'], ['me', 'tab.me', '☺'], ['settings', 'tab.settings', '⚙']];
     return [['ladder', 'tab.ladder', '▤'], ['mine', 'tab.mine', '☺'], ['settings', 'tab.settings', '⚙']];
   }
   function render() {
@@ -341,7 +390,7 @@
     else if (ui.tab === 'mine') h = viewMine();
     else if (mode === 'ken' && (!sec.ring || !st)) h = viewGate();
     else if (ui.tab === 'settings') h = mode === 'ken' ? viewSettingsKen() : mode === 'demo' ? viewSettingsDemo() : viewSettingsOther();
-    else h = ui.tab === 'check' ? viewCheck() : viewMe();
+    else h = ui.tab === 'check' ? viewCheck() : ui.tab === 'eval' ? viewEval() : viewMe();
     const demoBar = mode === 'demo' ? `<p class="note warn demo">${t('demo.banner')} <button class="linkbtn" data-act="endDemo">${t('demo.end')}</button></p>` : '';
     $('#main').innerHTML = `<div id="msg" class="msg"></div>` + demoBar + h;
     renderMsg();
@@ -396,7 +445,8 @@
       await showNewCode(slot); return;
     }
     const s = selected();
-    if (act === 'sel') { ui.sel = b.dataset.id; render(); return; }
+    if (act === 'sel') { ui.sel = b.dataset.id; ui.period = null; render(); return; }
+    if (act === 'rvToCheck' && s) { s.evalOk = true; save(); render(); flash(t('rv.toCheckDone')); return; }
     if (act === 'focus') {
       await save(false);
       ui.focus = b.dataset.id; render(); root.scrollTo(0, 0); return;
@@ -507,7 +557,17 @@
   });
 
   doc.addEventListener('change', async e => {
-    if (e.target.id !== 'restoreIn' || !st) return;
+    // 評価シート：期を変える・点や文を入れる（入れるたびに保存）
+    const el = e.target;
+    if (st && !ui.focus && (el.matches('[data-rvp]') || el.matches('[data-rv]'))) {
+      if (lockIfIdle()) return; sec.last = Date.now();
+      if (el.matches('[data-rvp]')) { ui.period = el.value; render(); return; }
+      const s = selected(), box = $('#rvBox'); if (!s || !box) return;
+      const r = M.reviewFor(s, box.dataset.period, true);
+      if (M.setReview(r, el.dataset.rv, el.dataset.f, el.value)) { save(); $('#rvResult').innerHTML = rvResultHtml(s, r); }
+      return;
+    }
+    if (el.id !== 'restoreIn' || !st) return;
     const file = e.target.files[0]; if (!file) return;
     try {
       const env = JSON.parse(await file.text());

@@ -238,18 +238,62 @@
     });
 
     // 5. Excel 書き出し（hr-eval の xlsx.js をそのまま使う）
-    test('Excel：役職の階段とチェック表を書き出し、読み戻せる', async () => {
+    test('Excel：役職の階段・チェック表・半期評価を書き出し、読み戻せる', async () => {
       const st = { v: 1, staff: [M.newStaff({ name: 'Staff D', level: 1, since: '2026-06-01' })] };
       M.setPassed(st.staff[0], 's1-shampoo', true, '2026-12-01');
+      const r = M.reviewFor(st.staff[0], '2026-2', true);
+      ['finish', 'safety', 'guest', 'team'].forEach(k => M.setReview(r, k, 'ken', '4'));
+      M.setReview(r, 'finish', 'why', 'Rinse OK');
       for (const lang of I.LANGS) {
         const bytes = X.writeXlsx(M.exportSheets(st, lang, (k, v) => I.t(lang, k, v)));
         eq([bytes[0], bytes[1]], [0x50, 0x4b], 'ZIP でない');
         const book = await X.readXlsx(bytes); const names = Object.keys(book);
-        eq(names.length, 2, lang);
+        eq(names.length, 3, lang);
         const flat = JSON.stringify(book);
         ok(flat.includes(L.LEVELS[4].name[I.LANGS.indexOf(lang)]), lang + ' 役職名');
         ok(flat.includes('Staff D'), lang + ' 名前');
+        ok(flat.includes('Rinse OK') && flat.includes(L.REVIEW_ITEMS[4].name[I.LANGS.indexOf(lang)]), lang + ' 評価');
       }
+    });
+
+    // 5b. 半期の評価シート（スプレッドシート「個人評価」案11 と同じ決まり）
+    test('評価シート：5項目・点の説明・言葉が3言語ある', () => {
+      eq(L.REVIEW_ITEMS.map(i => i.id), ['finish', 'safety', 'guest', 'team', 'pace']);
+      for (const it of L.REVIEW_ITEMS) { ok(full3(it.name) && full3(it.point), it.id); if (it.from3) ok(full3(it.from3), it.id); }
+      eq(L.REVIEW_SCALE.map(x => x.n), [5, 4, 3, 2, 1]); L.REVIEW_SCALE.forEach(x => ok(full3(x.t))); ok(full3(L.REVIEW_BASICS));
+      ok(L.REVIEW_ITEMS.find(i => i.id === 'guest').from3[0].includes('商品'), '等級3以上は商品の説明・提案も見る');
+    });
+    test('評価シート：平均は4項目以上で小数1桁・受験の条件・昇給の段階', () => {
+      const r = M.newReview('2026-2', 3); const set = (v, who) => L.REVIEW_ITEMS.forEach((it, i) => M.setReview(r, it.id, who || 'ken', v[i] === null ? '' : String(v[i])));
+      set([4, 4, 3, null, null]); let x = M.reviewResult(r); eq([x.ken, x.kenCount, x.examOk, x.raise], [null, 3, false, null], '3項目では出さない');
+      set([4, 4, 3, 3, null]); x = M.reviewResult(r); eq([x.ken, x.examOk, x.raise], [3.5, true, 1], '3.5・全部3以上');
+      set([5, 5, 5, 2, 5]); x = M.reviewResult(r); eq([x.ken, x.examOk, x.raise], [4.4, false, 2], '2点があると受けられない');
+      set([3, 3, 3, 3, 4]); x = M.reviewResult(r); eq([x.ken, x.examOk, x.raise], [3.2, false, 1]);
+      set([2, 3, 3, 3, 3]); x = M.reviewResult(r); eq([x.ken, x.raise], [2.8, 0]);
+      set([4, 4, 4, 4, 3]); x = M.reviewResult(r); eq([x.ken, x.raise], [3.8, 1]);
+      set([4, 4, 4, 4, 4]); x = M.reviewResult(r); eq([x.ken, x.raise], [4, 2]);
+      set([1, 1, 1, 1, null], 'self'); x = M.reviewResult(r); eq([x.self, x.ken], [1, 4], '本人の点はケンさんの点と別');
+    });
+    test('評価シート：おかしな値は入らない・壊れた記録も読み込める・期は1つずつ', () => {
+      const r = M.newReview('2026-1', 2);
+      ok(!M.setReview(r, 'bad', 'ken', '3') && !M.setReview(r, 'finish', 'x', '3'), '無い欄');
+      ['0', '6', '3.5', 'a', ''].forEach(v => { M.setReview(r, 'finish', 'ken', v); eq(r.items.finish.ken, null, v); });
+      M.setReview(r, 'note', null, 'x'.repeat(5000)); eq(r.note.length, 1500);
+      eq([M.periodOf('2026-06-30'), M.periodOf('2026-07-01'), M.prevPeriod('2026-1'), M.prevPeriod('2026-2')], ['2026-1', '2026-2', '2025-2', '2026-1']);
+      const n = M.normalize({ staff: [{ name: 'Staff R', level: 3, reviews: [{ period: '2026-2', items: { finish: { ken: 9, self: 3, why: 7 } } }, { period: '2026-2' }, { period: '2026-x' }, null, { period: '2025-2', tasks: 'T' }] }] });
+      const rv = n.staff[0].reviews; eq(rv.map(x => x.period), ['2026-2', '2025-2'], '同じ期は1つ・新しい順');
+      eq(rv[0].items.finish, { self: 3, ken: null, why: '7' }); eq(rv[0].items.pace, { self: null, ken: null, why: '' });
+      const s = M.newStaff({ name: 'Staff S', level: 2 }); ok(M.reviewFor(s, '2026-2', false) === null && s.reviews.length === 0, '開いただけでは作らない');
+      M.reviewFor(s, '2026-2', true); M.reviewFor(s, '2026-2', true); eq(s.reviews.length, 1);
+    });
+    test('評価シート：画面がある・入れるたびに保存・給与の金額は扱わない', () => {
+      const a = ctx.src['js/app.js'];
+      ok(/\['eval', 'tab\.eval', '★'\]/.test(a), 'ケンさんのタブ');
+      ok(/M\.setReview\(r, el\.dataset\.rv, el\.dataset\.f, el\.value\)\) \{ save\(\);/.test(a), '入れたら保存');
+      ok(/data-act="rvToCheck"/.test(a) && /act === 'rvToCheck' && s\) \{ s\.evalOk = true; save\(\);/.test(a), 'チェック表の半期評価へ');
+      ok(!/salary|wage|lương\s*\d/i.test(a + ctx.src['js/model.js']), '給与の金額');
+      const d = M.demoState('2026-12-07'); const b = M.reviewResult(d.staff[1].reviews[0]);
+      ok(b.examOk && d.staff[2].reviews[0].period === '2026-1', 'デモの見本');
     });
 
     // 6. 外へ送らない・リポジトリに名前と給与を入れない
