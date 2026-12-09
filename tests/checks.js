@@ -323,6 +323,17 @@
       ok(!('payStep' in M.decodeCard(M.encodeCard(q)).staff) || M.decodeCard(M.encodeCard(q)).staff.payStep === null, '本人コードに段階を入れない');
       const d = M.demoState('2026-12-07'); eq(M.payPlan(d.staff[1], d.staff[1].reviews[0]).after, 3, 'デモB：段階2→3');
     });
+    test('技術の基準：チェック表の全項目に「できる」の基準と安全の決まりが3言語である・画面で開ける', () => {
+      for (const it of L.allItems()) {
+        const cs = L.CRITERIA[it.id]; ok(Array.isArray(cs) && cs.length, '基準が無い：' + it.id);
+        for (const c of cs) ok(full3(c.std) && full3(c.safe), it.id);
+      }
+      eq(Object.keys(L.CRITERIA).filter(k => !L.allItems().some(i => i.id === k)), [], 'チェック表に無い項目');
+      ok(L.CRITERIA['s4-cut'][0].std[0].includes('ワンレングス') && L.CRITERIA['s2-mix'][0].safe[0].includes('手袋'), 'シートの文');
+      const a = ctx.src['js/app.js'];
+      ok(/\$\{critHtml\(it\.id\)\}<\/li>/.test(a), 'チェック表'); ok(/\$\{critHtml\(i\.id\)\}<\/li>/.test(a), '本人の画面（残っていること）');
+      ok(/id="fPay"/.test(a) && /M\.setPayStep\(s, pay\)/.test(a) && /payText\(s\)/.test(a), '段階をスタッフの編集とチェック表に出す');
+    });
 
     // 6. 外へ送らない・リポジトリに名前と給与を入れない
     test('外へ通信するコードが無い・CSP で通信を止めている', () => {

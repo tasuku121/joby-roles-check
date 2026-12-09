@@ -136,6 +136,50 @@
   // 給与表の段階（号俸）は、どの等級も1〜5。段階5より上は基本給を上げず、賞与で報いる。上がる（昇格）と段階1から
   const PAY_STEPS = 5;
 
+  // 技術の基準（スプレッドシート「等級基準書」の「技術の基準」案11）。チェック表の項目ごとに
+  // std＝「できる」と判断する基準、safe＝安全のために必ずすること。日本語とベトナム語はシートのとおり
+  const C = (std, safe) => ({ std, safe });
+  const CRITERIA = {
+    's1-shampoo': [C(['湯温と力加減を確かめ、店の手順と時間で頭皮を洗い、マッサージする', 'Check water temperature and pressure with the guest. Wash and massage the scalp following the salon’s steps and time.', 'Hỏi khách về nhiệt độ nước và lực tay. Gội và massage da đầu đúng quy trình, thời gian của tiệm.'],
+      ['顔や服をぬらさず、首の痛みを確認する。頭皮に傷や炎症があれば施術前に相談する', 'Keep the guest’s face and clothes dry, and check for neck pain. If the scalp has a wound or inflammation, ask before starting.', 'Giữ mặt và áo khách khô, hỏi xem khách có đau cổ. Nếu da đầu bị thương hoặc viêm, hỏi người phụ trách trước khi làm.'])],
+    's1-rinse': [C(['カラーやパーマの薬を、洗い残さず流す', 'Rinse out color and perm chemicals completely.', 'Xả sạch thuốc nhuộm, uốn'],
+      ['目や耳に入れない。しみないか確かめる', 'Keep chemicals out of the eyes and ears. Ask if it stings.', 'Không để vào mắt, tai; hỏi khách có rát không'])],
+    's1-blow': [C(['根元まで乾かし、毛流れを整える', 'Dry down to the roots and set the hair flow.', 'Sấy khô chân tóc, vào nếp'],
+      ['熱風を同じ所に当て続けない', 'Don’t keep hot air on one spot.', 'Không thổi nóng lâu một chỗ'])],
+    's2-check': [C(['トリートメントの前に髪と頭皮の状態を確認し、気になる点を担当者に伝える', 'Check the hair and scalp before treatment, and tell the person in charge about anything of concern.', 'Kiểm tra tóc và da đầu trước khi phục hồi, báo cho người phụ trách nếu thấy bất thường.'],
+      ['頭皮に傷や炎症があれば、始めずに相談する', 'If the scalp has a wound or inflammation, don’t start. Ask first.', 'Da đầu có vết thương, viêm: không làm, hỏi trước'])],
+    's2-treatment': [C(['薬の量・順番・置く時間を守り、手ざわりを確かめる', 'Follow the amount, order and time for each product, and check how the hair feels.', 'Đúng lượng, thứ tự, thời gian; kiểm tra độ mềm'],
+      ['髪の状態に迷ったら、施術の前に相談する', 'If you are unsure about the hair’s condition, ask before starting.', 'Không chắc tình trạng tóc: hỏi trước khi làm'])],
+    's2-mix': [C(['指示された薬・量・割合を、声に出して確かめて作る', 'Say the instructed product, amount and ratio out loud to confirm, then mix.', 'Đọc lại loại, lượng, tỷ lệ rồi pha'],
+      ['手袋と換気。目印のない薬、残った薬を使わない', 'Wear gloves and ventilate. Never use unlabeled or leftover chemicals.', 'Đeo găng, thông gió; không dùng thuốc không nhãn, thuốc thừa'])],
+    's2-product': [C(['店の商品の名前・使い方・合う髪を、見ないで説明できる', 'Explain each salon product’s name, how to use it and which hair it suits, without looking.', 'Nói được tên, cách dùng, loại tóc phù hợp của sản phẩm mà không cần xem'],
+      ['効果を大げさに言わない', 'Don’t exaggerate what a product does.', 'Không nói quá công dụng của sản phẩm'])],
+    's3-color': [C(['根元と全体を、ムラなく［　］分以内に塗る', 'Apply to the roots and all over, evenly, within [ ] minutes.', 'Bôi chân và toàn bộ tóc đều màu trong [   ] phút'],
+      ['しみる・赤いときは、すぐ止めて報告する', 'If it stings or the skin turns red, stop at once and report.', 'Khách rát, đỏ da: dừng ngay và báo'])],
+    's3-perm': [C(['指示どおりの位置と強さで、［　］分以内に巻く', 'Wind at the instructed position and tension within [ ] minutes.', 'Cuốn đúng vị trí, đúng lực trong [   ] phút'],
+      ['髪を引っぱりすぎない。薬を肌に付けない', 'Don’t pull the hair too hard. Keep chemicals off the skin.', 'Không kéo căng quá; không để thuốc dính da'])],
+    's3-iron': [C(['決めた温度で、折れや跡を付けずに仕上げる', 'Finish at the set temperature without kinks or marks.', 'Đúng nhiệt độ, không gãy nếp, không để vết'],
+      ['温度を確かめ、肌から離して使う', 'Check the temperature and keep the iron away from the skin.', 'Kiểm tra nhiệt độ, giữ khoảng cách với da'])],
+    's3-homecare': [C(['髪の状態に合う手入れを、理由と一緒に説明する', 'Explain home care that suits the hair, with the reasons.', 'Giải thích cách chăm sóc phù hợp với tóc và lý do'],
+      ['肌に異常のある人には、商品をすすめない', 'Don’t recommend products to guests with skin problems.', 'Da có bất thường: không giới thiệu sản phẩm'])],
+    's3-propose': [C(['髪と家での手入れに合わせて商品を1つ選び、理由と一緒に勧める', 'Choose one product that fits the hair and home care, and recommend it with the reasons.', 'Chọn 1 sản phẩm hợp với tóc và cách chăm sóc tại nhà, giới thiệu kèm lý do'],
+      ['肌に異常のある人には、すすめない。断られたら、重ねて勧めない', 'Don’t recommend to guests with skin problems. If the guest says no, don’t push again.', 'Da có bất thường: không giới thiệu. Khách từ chối: không mời lại'])],
+    's4-counsel': [C(['希望・過去の施術・予算を聞き、仕上がり・時間・料金に合意をもらう', 'Ask about wishes, past services and budget. Agree with the guest on the result, time and price.', 'Hỏi mong muốn, lịch sử làm tóc, ngân sách; thống nhất kết quả, thời gian, giá'],
+      ['難しい希望は、理由を説明して別の案を出す', 'If a wish is hard to do, explain why and offer another option.', 'Nếu khó thực hiện: giải thích lý do, đề xuất cách khác']),
+      C(['太さ・くせ・傷み・履歴を見て、薬を選んだ理由を言える', 'Look at thickness, curl, damage and history, and explain why you chose the products.', 'Xem độ dày, độ xoăn, hư tổn, lịch sử; giải thích được lý do chọn thuốc'],
+        ['頭皮の傷や赤み、かぶれた経験を確かめる', 'Check for scalp wounds, redness and past allergic reactions.', 'Kiểm tra vết thương, vùng đỏ, tiền sử dị ứng'])],
+    's4-cut': [C(['ワンレングス・グラデーション・レイヤー・前髪を、左右そろえて切れる', 'Cut one-length, graduation, layers and bangs, even on both sides.', 'Cắt one-length, gradation, layer, mái cân đối hai bên'],
+      ['刃で肌を傷つけない。器具を毎回消毒する', 'Don’t cut the skin. Disinfect tools after every guest.', 'Không làm xước da; khử trùng dụng cụ sau mỗi khách'])]
+  };
+  const COLOR = [C(['配合と置く時間を決め、ハイライト・バレイヤージュ・インナーカラーまで仕上げる', 'Decide the formula and processing time, and finish highlights, balayage and hidden color.', 'Quyết định công thức, thời gian ủ; làm được highlight, balayage, hidden light'],
+    ['染毛でかぶれた人には、同じ種類の染毛剤を使わない', 'For guests who reacted to a hair dye before, never use the same type of dye.', 'Khách từng dị ứng: không dùng thuốc nhuộm cùng loại'])];
+  const PERM = [C(['髪に合う薬とロッドを選び、コールドとホットを使い分け、かかり具合で止められる', 'Choose products and rods that suit the hair, use cold and hot perms correctly, and stop at the right point.', 'Chọn thuốc, lô; phân biệt uốn lạnh, uốn nóng; kiểm tra và dừng đúng lúc'],
+    ['傷みが強いときは毛束で試し、無理なら断る', 'If the hair is badly damaged, test on a strand. If it won’t work, decline.', 'Tóc hư nặng: thử trên lọn tóc, không phù hợp thì từ chối'])];
+  CRITERIA['s4-colordesign'] = COLOR; CRITERIA['s4-bleach'] = COLOR;
+  CRITERIA['s4-perm'] = PERM; CRITERIA['s4-straight'] = PERM;
+  CRITERIA['s4-complaint'] = [C(['話を最後まで聞き、直し方と日時を決め、記録する', 'Listen to the end, agree on how and when to fix it, and record it.', 'Nghe hết, thống nhất cách sửa và lịch hẹn, ghi lại'],
+    ['けがや肌の異常は、すぐケンさんに知らせる', 'Report any injury or skin problem to Ken at once.', 'Bị thương, da bất thường: báo anh Ken ngay'])];
+
   const TOP = LEVELS.length;
   // 項目の版。STEPS の項目を足す・消す・並べ替えたら、1つ上げる（前に出した本人コードを「古い」と見分けるため。tests が見張る）
   const VERSION = 1;
@@ -143,7 +187,7 @@
   const stepFrom = n => STEPS.find(s => s.from === n) || null;
   const allItems = () => STEPS.flatMap(s => s.items.map(it => Object.assign({ from: s.from }, it)));
 
-  const api = { LEVELS, STEPS, COMMON, NO_SALES_TARGET, COMMISSION, REVIEW_ITEMS, REVIEW_SCALE, REVIEW_BASICS, REVIEW_RULE, PAY_STEPS, TOP, VERSION, level, stepFrom, allItems };
+  const api = { LEVELS, STEPS, COMMON, NO_SALES_TARGET, COMMISSION, REVIEW_ITEMS, REVIEW_SCALE, REVIEW_BASICS, REVIEW_RULE, PAY_STEPS, CRITERIA, TOP, VERSION, level, stepFrom, allItems };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.HR = root.HR || {}).ladder = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

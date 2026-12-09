@@ -94,6 +94,13 @@
   const selected = () => st && (st.staff.find(s => s.id === ui.sel) || st.staff[0]) || null;
   const sinceText = s => t('check.since', { d: esc(s.since), n: M.monthsBetween(s.since, M.today()) });
 
+  // 技術の基準（「できる」と判断する目安・安全のために必ずすること）。押すと開く
+  function critHtml(id) {
+    const cs = L.CRITERIA[id]; if (!cs) return '';
+    return `<details class="crit"><summary>${t('crit.open')}</summary>${cs.map(c => `<p><b>${t('crit.std')}</b><br>${esc(tx(c.std))}</p><p class="safe"><b>${t('crit.safe')}</b><br>${esc(tx(c.safe))}</p>`).join('')}</details>`;
+  }
+  const payText = s => s.payStep === null ? '' : ` ・ ${t('rv.payStepV', { n: s.payStep })}`;
+
   function staffChips() {
     if (!st.staff.length) return `<p class="muted">${t('staff.none')}</p>`;
     const cur = selected();
@@ -183,6 +190,7 @@
       <form data-form="staff" class="stack">
         <label>${t('staff.name')}<input id="fName" maxlength="60" required value="${esc(s ? s.name : '')}" autocomplete="off"></label>
         <label>${t('staff.level')}<select id="fLevel">${L.LEVELS.map(l => `<option value="${l.level}"${(s ? s.level : 1) === l.level ? ' selected' : ''}>${l.level} ${esc(tx(l.name))}</option>`).join('')}</select></label>
+        <label>${t('rv.payStep')}<select id="fPay"><option value="">${t('rv.payUnset')}</option>${Array.from({ length: L.PAY_STEPS }, (_, i) => i + 1).map(n => `<option value="${n}"${s && s.payStep === n ? ' selected' : ''}>${t('rv.payStepV', { n })}</option>`).join('')}</select></label>
         <label>${t('staff.since')}<input type="date" id="fSince" required value="${esc(s ? s.since : M.today())}"></label>
         <p class="muted small">${t('staff.sinceHelp')}</p>
         <div class="row"><button class="b">${t('btn.save')}</button><button type="button" class="b ghost" data-act="cancelForm">${t('btn.cancel')}</button></div>
@@ -197,7 +205,7 @@
     h += `<section class="card"><div class="head"><h2>${t('check.title')}</h2><button class="b" data-act="addStaff">＋ ${t('staff.add')}</button></div>${staffChips()}</section>`;
     const s = selected(); if (!s) return h;
     const p = M.progress(s);
-    h += `<section class="card"><div class="head"><div>${badge(s.level)} <b>${esc(s.name)}</b> ・ ${esc(lvName(s.level))}<div class="muted small">${sinceText(s)}</div></div>
+    h += `<section class="card"><div class="head"><div>${badge(s.level)} <b>${esc(s.name)}</b> ・ ${esc(lvName(s.level))}${payText(s)}<div class="muted small">${sinceText(s)}</div></div>
       <button class="b ghost" data-act="editStaff" data-id="${s.id}">${t('staff.edit')}</button></div>`;
     const lp = M.lastPromotion(s);
     if (lp) h += `<p class="note">${t('undo.note', { d: esc(lp.date), from: esc(lvName(lp.level)) })} <button class="linkbtn" data-act="undoPromote">${t('undo.go')}</button></p>`;
@@ -206,7 +214,7 @@
     for (const it of p.items) {
       h += `<li><button class="tick${it.ok ? ' on' : ''}" data-act="tick" data-item="${it.id}" aria-pressed="${it.ok}">
         <span class="box" aria-hidden="true">${it.ok ? '✓' : ''}</span><span class="lbl">${txh(it.t)}</span>
-        <span class="st">${it.ok ? t('check.passedOn', { d: esc(it.date) }) : t('check.notYet')}</span></button></li>`;
+        <span class="st">${it.ok ? t('check.passedOn', { d: esc(it.date) }) : t('check.notYet')}</span></button>${critHtml(it.id)}</li>`;
     }
     h += `</ul><h3>${t('check.other')}</h3><ul class="checks">
       <li><div class="tick static${p.timeOk ? ' on' : ''}"><span class="box" aria-hidden="true">${p.timeOk ? '✓' : ''}</span><span class="lbl">${t('check.time', { n: p.monthsNeed })}</span>
@@ -260,7 +268,7 @@
     const r = M.reviewFor(s, p, false) || M.newReview(p, s.level);
     const sel = (id, who) => `<select data-rv="${id}" data-f="${who}" aria-label="${esc(tx(L.REVIEW_ITEMS.find(i => i.id === id).name) + ' ・ ' + t(who === 'ken' ? 'rv.ken' : 'rv.self'))}"><option value="">—</option>${[5, 4, 3, 2, 1].map(n => `<option value="${n}"${r.items[id][who] === n ? ' selected' : ''}>${n}</option>`).join('')}</select>`;
     h += `<section class="card" id="rvBox" data-period="${p}">
-      <div class="head"><div>${badge(s.level)} <b>${esc(s.name)}</b> ・ ${esc(lvName(s.level))}</div></div>
+      <div class="head"><div>${badge(s.level)} <b>${esc(s.name)}</b> ・ ${esc(lvName(s.level))}${payText(s)}</div></div>
       <div class="stack">
         <label>${t('rv.period')}<select data-rvp>${periods.map(x => `<option value="${x}"${x === p ? ' selected' : ''}>${esc(M.periodLabel(x, t))}${s.reviews.some(y => y.period === x) ? ' ✓' : ''}</option>`).join('')}</select></label>
         ${r.level !== s.level ? `<p class="note">${t('rv.atLevel', { lv: esc(r.level + ' ' + lvName(r.level)) })}</p>` : ''}
@@ -297,7 +305,7 @@
       <p class="small">${t('me.skillsCount', { a: p.passedCount, b: p.total })}</p>`;
     if (p.ready) h += `<p class="okbox">${t('me.ready')}</p>`;
     h += `<h3>${t('me.left')}</h3><ul class="left">`;
-    for (const i of left) h += `<li>○ ${txh(i.t)}</li>`;
+    for (const i of left) h += `<li>○ ${txh(i.t)}${critHtml(i.id)}</li>`;
     if (!p.timeOk) h += `<li>○ ${t('me.time', { n: p.monthsLeft })}</li>`;
     if (!p.evalOk) h += `<li>○ ${t('me.eval')}</li>`;
     if (!p.testOk) h += `<li>○ ${t('me.test', { x: esc(tx(p.step.test)) })}</li>`;
@@ -567,9 +575,9 @@
     }
     if (kind === 'staff' && st) {
       const name = $('#fName').value.trim(); if (!name) return;
-      const level = Number($('#fLevel').value), since = $('#fSince').value;
-      if (ui.form.id) { const s = st.staff.find(x => x.id === ui.form.id); if (s) { s.name = name.slice(0, 60); s.level = level; if (/^\d{4}-\d{2}-\d{2}$/.test(since)) s.since = since; } }
-      else { const s = M.newStaff({ name, level, since }); st.staff.push(s); ui.sel = s.id; }
+      const level = Number($('#fLevel').value), since = $('#fSince').value, pay = $('#fPay').value;
+      if (ui.form.id) { const s = st.staff.find(x => x.id === ui.form.id); if (s) { s.name = name.slice(0, 60); s.level = level; M.setPayStep(s, pay); if (/^\d{4}-\d{2}-\d{2}$/.test(since)) s.since = since; } }
+      else { const s = M.newStaff({ name, level, since, payStep: pay }); st.staff.push(s); ui.sel = s.id; }
       ui.form = null; save(); render();
     }
   });
