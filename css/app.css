@@ -156,3 +156,8 @@ details summary { cursor: pointer; color: var(--warn); font-weight: 700; margin-
 .crit summary { cursor: pointer; color: var(--teal); font-weight: 700; }
 .crit p { margin: 6px 0; }
 .crit .safe { border-left: 4px solid var(--warn); padding-left: 8px; }
+.rules { margin: 6px 0; }
+.rules dt { font-weight: 700; margin-top: 8px; }
+.rules dd { margin: 2px 0 0 0; }
+.rvrec label { display: block; margin: 6px 0; }
+.rvrec input { display: block; width: 100%; max-width: 240px; }

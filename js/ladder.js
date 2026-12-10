@@ -180,6 +180,59 @@
   CRITERIA['s4-complaint'] = [C(['話を最後まで聞き、直し方と日時を決め、記録する', 'Listen to the end, agree on how and when to fix it, and record it.', 'Nghe hết, thống nhất cách sửa và lịch hẹn, ghi lại'],
     ['けがや肌の異常は、すぐケンさんに知らせる', 'Report any injury or skin problem to Ken at once.', 'Bị thương, da bất thường: báo anh Ken ngay'])];
 
+  // 段1の仕事の基準（チェック表の項目は無いので、階段の画面で開く）
+  CRITERIA['l1-prep'] = [C(['メニュー別の道具をそろえ、使った器具を毎回消毒する', 'Set out the right tools for each menu, and disinfect used tools every time.', 'Chuẩn bị đúng dụng cụ; khử trùng sau mỗi lần dùng'],
+    ['薬を使うときは手袋と換気。保管場所を守る', 'Wear gloves and air the room when using chemicals. Store them in the right place.', 'Dùng thuốc: đeo găng, thông gió; cất đúng chỗ'])];
+  CRITERIA['l1-cape'] = [C(['服をぬらさず、首が苦しくないように着ける', 'Put them on without wetting clothes or squeezing the neck.', 'Không ướt áo, không siết cổ khách'],
+    ['首の肌に直接ふれる物は、お客様ごとに替える', 'Change anything that touches the neck for every guest.', 'Thay đồ chạm cổ sau mỗi khách'])];
+  LEVELS[0].crit = [['l1-prep', ['準備と消毒', 'Preparation and disinfection', 'Chuẩn bị, khử trùng']], ['l1-cape', ['クロスとタオル', 'Cape and towel', 'Áo choàng, khăn']]];
+
+  // 責任（等級基準書の「責任」の欄。日本語とベトナム語はシートのとおり）
+  const RESP = {
+    1: [['器具と席の衛生', 'Clean tools and stations', 'Vệ sinh dụng cụ và chỗ ngồi'], ['指示を確かめて動く', 'Check instructions before acting', 'Xác nhận chỉ dẫn trước khi làm']],
+    2: [['お客様の快適さと安全', 'Guest comfort and safety', 'Sự thoải mái, an toàn của khách'], ['薬の洗い残しを出さない', 'Leave no chemicals in the hair', 'Xả sạch thuốc trên tóc']],
+    3: [['担当メニューの質と時間', 'Quality and time of your services', 'Chất lượng, thời gian dịch vụ'], ['頭皮と髪の異常の報告', 'Report problems with scalp and hair', 'Báo bất thường ở tóc và da đầu'], ['新人への手本', 'Be an example for new staff', 'Làm mẫu cho người mới']],
+    4: [['任された工程の質と時間', 'Quality and time of the steps you are given', 'Chất lượng, thời gian từng bước'], ['異常に気づき、止めて報告', 'Notice problems, stop and report', 'Dừng và báo khi có bất thường'], ['後輩の技術の上達', 'Juniors’ skill growth', 'Tiến bộ tay nghề của phụ tóc']],
+    5: [['仕上がりと施術の安全', 'Results and safe service', 'Chất lượng và an toàn dịch vụ'], ['やり直しと苦情への対応', 'Redos and complaints', 'Sửa tóc, xử lý khiếu nại'], ['後輩の技術の上達', 'Juniors’ skill growth', 'Tiến bộ tay nghề của phụ tóc'], ['指名・再来店', 'Requests and repeat visits', 'Khách chọn đích danh và quay lại'], ['担当の売上', 'Your own sales', 'Doanh thu cá nhân']]
+  };
+  for (const l of LEVELS) l.resp = RESP[l.level];
+
+  // 全員の基本（等級に関係なく、全員がする）。[名前, 決まり]
+  const BASICS = [
+    [['時間と身だしなみ', 'Time and appearance', 'Giờ giấc, tác phong'], ['始業時に準備を終え、清潔な服装でいる', 'Be ready when your shift starts, in clean clothes', 'Sẵn sàng khi vào ca, trang phục sạch sẽ']],
+    [['あいさつと案内', 'Greeting and guiding', 'Chào hỏi, đón khách'], ['目を見てあいさつし、席まで案内する', 'Greet guests with eye contact and take them to their seat', 'Nhìn khách chào, đưa đến chỗ ngồi']],
+    [['掃除と整理', 'Cleaning and tidying', 'Dọn dẹp, sắp xếp'], ['当番表どおり、全員でする', 'Everyone does it, following the duty roster', 'Theo lịch trực, cả tiệm cùng làm']],
+    [['予約とメッセージ', 'Bookings and messages', 'Đặt lịch, tin nhắn'], ['その日のうちに返信する', 'Reply the same day', 'Trả lời trong ngày']],
+    [['Salon Heroの記録', 'Salon Hero records', 'Ghi Salon Hero'], ['施術したメニューを毎回記録する', 'Record every service you do', 'Ghi dịch vụ sau mỗi khách']],
+    [['在庫の確認', 'Stock check', 'Kiểm tra tồn kho'], ['決めた曜日に確認し、不足を知らせる', 'Check on the set day and report what is short', 'Kiểm tra đúng ngày, báo hàng thiếu']],
+    [['助け合いと相談', 'Helping and talking', 'Giúp đỡ, trao đổi'], ['自分から手伝い、困ったらその日に話す', 'Help without being asked; if you have a problem, say so that day', 'Chủ động giúp; khó khăn nói ngay trong ngày']],
+    [['お客様の情報', 'Guest information', 'Thông tin khách'], ['外で話さず、写真は許可を得て使う', 'Don’t talk about it outside; use photos only with permission', 'Không nói ra ngoài; dùng ảnh khi khách đồng ý']],
+    [['手の衛生と体調', 'Hand hygiene and health', 'Vệ sinh tay, sức khỏe'], ['施術の前後に手を洗い、体調が悪ければ知らせる', 'Wash hands before and after service; say if you feel unwell', 'Rửa tay trước và sau khi làm; mệt thì báo']],
+    [['事故やけが', 'Accidents and injuries', 'Sự cố, tai nạn'], ['すぐ止めて、その場でケンさんに知らせる', 'Stop at once and tell Ken on the spot', 'Dừng ngay và báo anh Ken tại chỗ']]
+  ];
+
+  // 運用のルール（等級基準書。［　］はケンさんが決めるまで空けておく）
+  const RULES = [
+    [['下の等級の技術', 'Skills of lower levels', 'Kỹ thuật bậc dưới'], ['等級2以上は、下の等級の技術もすべてできることが前提', 'From level 2, you must be able to do every skill of the levels below', 'Từ bậc 2: phải làm được mọi kỹ thuật của bậc dưới']],
+    [['練習中の技術', 'Skills in practice', 'Kỹ thuật đang học'], ['お客様に行うのは、ケンさんか、その技術ができる人が見ているときだけ', 'Do them on guests only while Ken or someone who can do that skill is watching', 'Chỉ làm cho khách khi có anh Ken hoặc người làm được kỹ thuật đó theo dõi']],
+    [['試験', 'Test', 'Kiểm tra'], ['「技術の基準」を使い、ケンさんが判定する。不合格なら［　］か月後に受け直せる', 'Ken judges using the skill standards. If you don’t pass, you can retake it after [ ] months', 'Anh Ken đánh giá theo tiêu chuẩn kỹ thuật. Nếu chưa đạt: kiểm tra lại sau [   ] tháng']],
+    [['受験の条件', 'Who can take the test', 'Điều kiện dự thi'], ['個人評価で、ケンさんの平均が3.5以上、全項目が3点以上なら、昇格試験を受けられる', 'You can take the test when Ken’s average in the review is 3.5 or more and every item is 3 or more', 'Được dự thi nâng bậc khi anh Ken chấm trung bình từ 3,5 và mọi mục từ 3 điểm']],
+    [['等級の見直し', 'Level review', 'Xét bậc'], ['半年に1回、ケンさんが個別面談で等級を見直す（案）', 'Proposal: twice a year, Ken reviews each person’s level in a one-to-one talk', 'Đề xuất: 6 tháng một lần, anh Ken gặp từng người để xem xét bậc.']],
+    [['評価するもの', 'What is reviewed', 'Nội dung đánh giá'], ['個人評価シートの5項目で評価する。店販の売上の金額は、評価にも昇格の条件にも入れない。売上は歩合で反映する（店販は等級3から。担当の売上は等級5）', 'The 5 items of the review sheet. Retail sales amounts are not part of the review or of moving up. Sales count toward commission (retail from level 3; your own sales at level 5)', 'Đánh giá theo 5 mục của phiếu đánh giá cá nhân. Doanh số bán lẻ không tính vào đánh giá và điều kiện nâng bậc. Doanh thu tính vào hoa hồng (bán lẻ từ bậc 3; doanh thu cá nhân ở bậc 5)']],
+    [['中途採用', 'Experienced hires', 'Người có kinh nghiệm'], ['経験年数を参考に、試用期間中の技術の確認で等級を決める', 'The level is set by checking skills during the trial, using years of experience as a guide', 'Xếp bậc theo kiểm tra tay nghề khi thử việc, tham khảo số năm kinh nghiệm']],
+    [['早期昇格', 'Moving up early', 'Nâng bậc sớm'], ['試験に合格し、ケンさんが認めれば、期間の前でも昇格できる。年数だけでは昇格しない', 'Pass the test and get Ken’s OK, and you can move up before the time. Years alone never move you up', 'Đạt kiểm tra và được anh Ken đồng ý thì nâng sớm. Không nâng bậc chỉ vì số năm']],
+    [['ケンさん', 'Ken', 'Anh Ken'], ['オーナーのため、この等級には入らない', 'As the owner, Ken is not part of these levels', 'Là chủ tiệm, không thuộc bảng cấp bậc này']]
+  ];
+
+  // 評価シートの「別の記録」（5項目の点には入れない。歩合に使う）。from＝その等級から記録する
+  const REVIEW_RECORDS = [
+    { id: 'retail', from: 3, name: ['店販の売上', 'Retail sales', 'Doanh số bán lẻ'] },
+    { id: 'requests', from: 5, name: ['指名（人）', 'Requests (guests)', 'Khách chọn đích danh (người)'] },
+    { id: 'repeats', from: 5, name: ['再来店（人）', 'Repeat visits (guests)', 'Khách quay lại (người)'] },
+    { id: 'own', from: 5, name: ['担当の売上', 'Your own sales', 'Doanh thu cá nhân'] }
+  ];
+  const REVIEW_RECORDS_NOTE = ['5項目の点には入れず、別に記録する。等級3以上は店販の売上（歩合に使う）。等級5は指名・再来店・担当の売上も記録する（案）', 'Recorded apart from the 5 items. From level 3: retail sales (used for commission). Level 5 also records requests, repeat visits and own sales (proposal)', 'Ghi riêng ngoài 5 mục. Từ bậc 3: doanh số bán lẻ (tính vào hoa hồng). Bậc 5: ghi riêng thêm khách chọn đích danh, khách quay lại, doanh thu cá nhân (đề xuất)'];
+
   const TOP = LEVELS.length;
   // 項目の版。STEPS の項目を足す・消す・並べ替えたら、1つ上げる（前に出した本人コードを「古い」と見分けるため。tests が見張る）
   const VERSION = 1;
@@ -187,7 +240,7 @@
   const stepFrom = n => STEPS.find(s => s.from === n) || null;
   const allItems = () => STEPS.flatMap(s => s.items.map(it => Object.assign({ from: s.from }, it)));
 
-  const api = { LEVELS, STEPS, COMMON, NO_SALES_TARGET, COMMISSION, REVIEW_ITEMS, REVIEW_SCALE, REVIEW_BASICS, REVIEW_RULE, PAY_STEPS, CRITERIA, TOP, VERSION, level, stepFrom, allItems };
+  const api = { LEVELS, STEPS, COMMON, NO_SALES_TARGET, COMMISSION, REVIEW_ITEMS, REVIEW_SCALE, REVIEW_BASICS, REVIEW_RULE, PAY_STEPS, CRITERIA, BASICS, RULES, REVIEW_RECORDS, REVIEW_RECORDS_NOTE, TOP, VERSION, level, stepFrom, allItems };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else (root.HR = root.HR || {}).ladder = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

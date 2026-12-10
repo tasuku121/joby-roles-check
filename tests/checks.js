@@ -328,11 +328,41 @@
         const cs = L.CRITERIA[it.id]; ok(Array.isArray(cs) && cs.length, '基準が無い：' + it.id);
         for (const c of cs) ok(full3(c.std) && full3(c.safe), it.id);
       }
-      eq(Object.keys(L.CRITERIA).filter(k => !L.allItems().some(i => i.id === k)), [], 'チェック表に無い項目');
+      eq(Object.keys(L.CRITERIA).filter(k => !L.allItems().some(i => i.id === k)), ['l1-prep', 'l1-cape'], 'チェック表に無い項目は段1の2つだけ');
+      for (const [id, name] of L.LEVELS[0].crit) { ok(full3(name), id); for (const c of L.CRITERIA[id]) ok(full3(c.std) && full3(c.safe), id); }
       ok(L.CRITERIA['s4-cut'][0].std[0].includes('ワンレングス') && L.CRITERIA['s2-mix'][0].safe[0].includes('手袋'), 'シートの文');
       const a = ctx.src['js/app.js'];
       ok(/\$\{critHtml\(it\.id\)\}<\/li>/.test(a), 'チェック表'); ok(/\$\{critHtml\(i\.id\)\}<\/li>/.test(a), '本人の画面（残っていること）');
       ok(/id="fPay"/.test(a) && /M\.setPayStep\(s, pay\)/.test(a) && /payText\(s\)/.test(a), '段階をスタッフの編集とチェック表に出す');
+    });
+
+    test('スプレッドシートの残り：責任・全員の基本・運用のルールが3言語で画面に出る', () => {
+      for (const lv of L.LEVELS) { ok(Array.isArray(lv.resp) && lv.resp.length >= 2, '責任：' + lv.level); for (const d of lv.resp) ok(full3(d), '責任：' + lv.level); }
+      eq(L.level(5).resp.length, 5, '等級5の責任は5つ');
+      eq(L.BASICS.length, 10, '全員の基本は10項目（シートのとおり）');
+      for (const b of L.BASICS) ok(full3(b[0]) && full3(b[1]), b[0][0]);
+      eq(L.RULES.length, 9, '運用のルール9つ');
+      for (const b of L.RULES) ok(full3(b[0]) && full3(b[1]), b[0][0]);
+      ok(L.RULES.some(r => r[1][0].includes('［　］か月後')), '受け直しの期間は空けておく');
+      const a = ctx.src['js/app.js'];
+      ok(a.includes('respHtml(lv)') && a.includes('basicsHtml()') && a.includes('L.RULES.map') && a.includes('lv.crit'), '画面に出す');
+      const sh = M.exportSheets(M.demoState('2026-12-07'), 'ja', (k, v) => k);
+      ok(JSON.stringify(sh[0].rows).includes('器具と席の衛生') && JSON.stringify(sh[0].rows).includes('当番表どおり'), 'Excel の階段にも出る');
+    });
+    test('別の記録：店販の売上（等級3から）、指名・再来店・担当の売上（等級5）を点とは別に残す', () => {
+      const r = M.newReview('2026-2', 5);
+      eq(Object.keys(r.rec), ['retail', 'requests', 'repeats', 'own'], '項目');
+      ok(M.setReview(r, 'rec', 'retail', '1.250.000'), '入る'); eq(r.rec.retail, 1250000, '区切りを取る');
+      M.setReview(r, 'rec', 'requests', '12'); M.setReview(r, 'rec', 'own', '-5');
+      eq(r.rec.requests, 12, '人数'); eq(r.rec.own, null, 'マイナスは入れない');
+      ok(!M.setReview(r, 'rec', 'other', '1'), '知らない欄は入れない');
+      const c = M.cleanReview(JSON.parse(JSON.stringify(r)));
+      eq(c.rec.retail, 1250000, '保存して戻る'); eq(c.rec.requests, 12, '保存して戻る');
+      eq(M.cleanReview({ period: '2026-1', level: 3, items: {} }).rec.retail, null, '古い記録にも欄ができる');
+      eq(M.reviewResult(r).ken, M.reviewResult(M.newReview('2026-2', 5)).ken, '点の平均には入らない');
+      eq(L.REVIEW_RECORDS.find(x => x.id === 'retail').from, 3, '店販は等級3から');
+      ok(L.REVIEW_RECORDS.filter(x => x.id !== 'retail').every(x => x.from === 5), 'ほかは等級5');
+      ok(/data-rv="rec"/.test(ctx.src['js/app.js']) && /r.level >= x.from/.test(ctx.src['js/app.js']), '画面：等級で出し分け');
     });
 
     // 6. 外へ送らない・リポジトリに名前と給与を入れない

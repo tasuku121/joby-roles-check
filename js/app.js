@@ -99,6 +99,8 @@
     const cs = L.CRITERIA[id]; if (!cs) return '';
     return `<details class="crit"><summary>${t('crit.open')}</summary>${cs.map(c => `<p><b>${t('crit.std')}</b><br>${esc(tx(c.std))}</p><p class="safe"><b>${t('crit.safe')}</b><br>${esc(tx(c.safe))}</p>`).join('')}</details>`;
   }
+  const respHtml = lv => `<h3>${t('ladder.resp')}</h3><ul class="duties">${lv.resp.map(d => `<li>${txh(d)}</li>`).join('')}</ul>`;
+  const basicsHtml = () => `<section class="card"><h3>${t('ladder.basics')}</h3><p class="small muted">${t('ladder.basicsLead')}</p><dl class="rules">${L.BASICS.map(b => `<dt>${esc(tx(b[0]))}</dt><dd>${esc(tx(b[1]))}</dd>`).join('')}</dl></section>`;
   const payText = s => s.payStep === null ? '' : ` ・ ${t('rv.payStepV', { n: s.payStep })}`;
 
   function staffChips() {
@@ -117,6 +119,8 @@
         <p class="guide">${esc(tx(lv.guide))}${lv.note ? `<br><span class="muted small">${esc(tx(lv.note))}</span>` : ''}</p>
         ${lv.commission ? `<p class="comm">${esc(tx(L.COMMISSION))}</p>` : ''}
         <h3>${t('ladder.duties')}</h3><ul class="duties">${lv.duties.map(d => `<li>${txh(d)}</li>`).join('')}</ul>
+        ${lv.crit ? `<h3>${t('crit.head')}</h3><ul class="duties">${lv.crit.map(c => `<li>${txh(c[1])}${critHtml(c[0])}</li>`).join('')}</ul>` : ''}
+        ${respHtml(lv)}
       </section>`;
       if (step) {
         h += `<section class="step" aria-label="${esc(t('ladder.up', { from: lvName(step.from), to: lvName(n) }))}">
@@ -129,6 +133,7 @@
       }
     }
     h += `<section class="card"><h3>${t('ladder.common')}</h3><ol class="common">${L.COMMON.map(c => `<li>${esc(tx(c))}</li>`).join('')}</ol><p class="note">${esc(tx(L.NO_SALES_TARGET))}</p></section>`;
+    h += basicsHtml() + `<section class="card"><h3>${t('ladder.rules')}</h3><dl class="rules">${L.RULES.map(r => `<dt>${esc(tx(r[0]))}</dt><dd>${esc(tx(r[1]))}</dd>`).join('')}</dl></section>`;
     return h;
   }
 
@@ -276,13 +281,15 @@
         <p class="muted small">${t('rv.payHelp')}</p>
         <label>${t('rv.tasks')}<textarea data-rv="tasks" rows="2" maxlength="400">${esc(r.tasks)}</textarea></label>
       </div>
-      <details class="small rvscale"><summary>${t('rv.scale')}</summary><ul>${L.REVIEW_SCALE.map(x => `<li><b>${x.n}</b>　${esc(tx(x.t))}</li>`).join('')}</ul><p>${esc(tx(L.REVIEW_BASICS))}</p></details>`;
+      <details class="small rvscale"><summary>${t('rv.scale')}</summary><ul>${L.REVIEW_SCALE.map(x => `<li><b>${x.n}</b>　${esc(tx(x.t))}</li>`).join('')}</ul><p>${esc(tx(L.REVIEW_BASICS))}</p><ul>${L.BASICS.map(b => `<li><b>${esc(tx(b[0]))}</b>　${esc(tx(b[1]))}</li>`).join('')}</ul></details>`;
     for (const it of L.REVIEW_ITEMS) {
       h += `<fieldset class="rvitem"><legend>${esc(tx(it.name))}</legend>
         <p class="small">${esc(tx(it.point))}${it.from3 && r.level >= 3 ? `<br><b>${esc(tx(it.from3))}</b>` : ''}</p>
         <div class="rvscores"><label>${t('rv.self')}${sel(it.id, 'self')}</label><label>${t('rv.ken')}${sel(it.id, 'ken')}</label></div>
         <label class="rvwhy">${t('rv.why')}<input data-rv="${it.id}" data-f="why" maxlength="200" autocomplete="off" value="${esc(r.items[it.id].why)}"></label></fieldset>`;
     }
+    const recs = L.REVIEW_RECORDS.filter(x => r.level >= x.from);
+    if (recs.length) h += `<fieldset class="rvitem rvrec"><legend>${t('rv.rec')}</legend><p class="small">${esc(tx(L.REVIEW_RECORDS_NOTE))}</p>${recs.map(x => `<label>${esc(tx(x.name))}<input data-rv="rec" data-f="${x.id}" inputmode="numeric" maxlength="16" autocomplete="off" value="${r.rec && r.rec[x.id] !== null ? r.rec[x.id] : ''}"></label>`).join('')}</fieldset>`;
     h += `<h3>${t('rv.result')}</h3><div id="rvResult" aria-live="polite">${rvResultHtml(s, r)}</div>
       <div class="stack"><label>${t('rv.note')}<textarea data-rv="note" rows="4" maxlength="1500">${esc(r.note)}</textarea></label></div>
       <p class="muted small">${t('rv.autosave')}</p></section>`;
@@ -296,7 +303,7 @@
     let h = `<section class="card me"><p class="muted small">${t('me.now')}</p>
       <div class="lvhead">${badge(s.level)}<div><b class="lvname">${esc(tx(lv.name))}</b><div class="muted small">${s.name ? esc(s.name) + ' ・ ' : ''}${sinceText(s)}</div></div></div>
       ${lv.commission ? `<p class="comm">${esc(tx(L.COMMISSION))}</p>` : ''}
-      <h3>${t('ladder.duties')}</h3><ul class="duties">${lv.duties.map(d => `<li>${txh(d)}</li>`).join('')}</ul></section>`;
+      <h3>${t('ladder.duties')}</h3><ul class="duties">${lv.duties.map(d => `<li>${txh(d)}</li>`).join('')}</ul>${respHtml(lv)}</section>`;
     if (p.top) return h + `<section class="card"><p class="ok">${t('me.top')}</p></section>`;
     const left = p.items.filter(i => !i.ok), done = p.items.filter(i => i.ok);
     const pct = Math.round(p.passedCount / p.total * 100);

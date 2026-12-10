@@ -1,6 +1,6 @@
 /* オフラインで起動するためのキャッシュ（アプリのファイルだけ。スタッフのデータはここに入れない）
  * ファイルを直したら VERSION を上げる */
-const VERSION = 'ken-salon-roles-11';
+const VERSION = 'ken-salon-roles-12';
 const FILES = ['./', './index.html', './manifest.webmanifest', './css/app.css', './icons/icon.svg',
   './js/ladder.js', './js/model.js', './js/vault.js', './js/lockbox.js', './js/i18n.js', './js/xlsx.js', './js/app.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
