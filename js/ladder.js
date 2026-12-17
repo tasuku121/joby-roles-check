@@ -109,30 +109,42 @@
   const NO_SALES_TARGET = ['店販の売上の金額は、上がる条件に入れません。見るのは「商品を説明し、提案できるか」です。', 'Retail sales amounts are not a condition for moving up. What counts is whether you can explain and suggest products.', 'Doanh số bán sản phẩm không phải là điều kiện lên bậc. Điều được xem là bạn có giải thích và tư vấn sản phẩm được hay không.'];
   const COMMISSION = ['店販の歩合あり（率は未定）', 'Commission on retail sales (rate to be decided)', 'Có hoa hồng bán sản phẩm (tỷ lệ chưa quyết định)'];
 
-  // 半期の評価シート（スプレッドシート「個人評価」案11 と同じ5項目）。点は1〜5、3が標準。見る機会が無かった項目は空のまま
+  // 半期の評価シート（スプレッドシート「個人評価」案12 と同じ3項目）。点は1〜5、3が標準。見る機会が無かった項目は空のまま
+  // point＝見るポイント（行ごと）。extra＝その等級から足して見ること
   const REVIEW_ITEMS = [
-    { id: 'finish', name: ['仕上がり', 'Results', 'Kết quả'],
-      point: ['任された施術や準備を、「技術の基準」どおりに仕上げたか', 'Did they finish the services and preparation they were given to the skill standard?', 'Đã hoàn thành dịch vụ, khâu chuẩn bị đúng "tiêu chuẩn kỹ thuật" chưa?'] },
-    { id: 'safety', name: ['安全・衛生', 'Safety and hygiene', 'An toàn, vệ sinh'],
-      point: ['「安全のために必ずすること」と消毒を守ったか。異常があれば、止めて確認したか', 'Did they follow the safety musts and disinfection? Did they stop and check when something was wrong?', 'Đã làm đúng phần "bắt buộc để an toàn" và khử trùng chưa? Có dừng lại kiểm tra khi thấy bất thường không?'] },
-    { id: 'guest', name: ['お客様への対応', 'Guest care', 'Phục vụ khách'],
-      point: ['お客様に声をかけ、希望や困りごとを聞き取れたか', 'Did they talk to guests and listen to their wishes and worries?', 'Đã chủ động hỏi và lắng nghe mong muốn, khó khăn của khách chưa?'],
-      from3: ['等級3以上は、商品を説明し、提案できたかも見る', 'From level 3: also check whether they could explain and suggest products', 'Từ bậc 3: xem thêm có giới thiệu, tư vấn sản phẩm được không'] },
-    { id: 'team', name: ['スタッフとの連携', 'Teamwork', 'Phối hợp'],
-      point: ['次の担当者が動けるよう、準備・引き継ぎ・記録をしたか', 'Did they prepare, hand over and record so the next person could work?', 'Đã chuẩn bị, bàn giao, ghi chép để người tiếp theo làm được chưa?'] },
-    { id: 'pace', name: ['担当した仕事の進め方', 'Managing their work', 'Tiến độ công việc'],
-      point: ['予定に合わせて進め、遅れそうな時は早めに伝えたか', 'Did they keep to the plan and say early when running late?', 'Đã làm đúng tiến độ và báo sớm khi có thể chậm chưa?'] }
+    { id: 'tech', name: ['技術面', 'Technical skills', 'Kỹ thuật'],
+      point: [
+        ['任された施術や準備を、「技術の基準」どおりに仕上げたか', 'Did they finish the services and preparation they were given to the skill standard?', 'Hoàn thành dịch vụ, khâu chuẩn bị đúng "tiêu chuẩn kỹ thuật"'],
+        ['「安全のために必ずすること」と消毒を守ったか', 'Did they follow the safety musts and disinfection?', 'Làm đúng phần "bắt buộc để an toàn" và khử trùng'],
+        ['異常があれば、止めて確認したか', 'Did they stop and check when something was wrong?', 'Dừng lại kiểm tra khi thấy bất thường'],
+        ['安全を守らなかったときは、2点まで（案）', 'If they did not follow safety rules: 2 points at most (proposal)', 'Không tuân thủ an toàn: tối đa 2 điểm (đề xuất)']
+      ] },
+    { id: 'service', name: ['サービス', 'Guest service', 'Dịch vụ khách hàng'],
+      point: [
+        ['お客様に声をかけ、希望や困りごとを聞き取れたか', 'Did they talk to guests and listen to their wishes and worries?', 'Chủ động hỏi, lắng nghe mong muốn, khó khăn của khách']
+      ],
+      extra: [{ from: 3, t: ['等級3以上は、商品を説明し、提案できたかも見る', 'From level 3: also check whether they could explain and suggest products', 'Từ bậc 3: xem thêm có giới thiệu, tư vấn sản phẩm được không'] }] },
+    { id: 'attitude', name: ['勤務姿勢', 'Work attitude', 'Thái độ làm việc'],
+      point: [
+        ['次の担当者が動けるよう、準備・引き継ぎ・記録をしたか', 'Did they prepare, hand over and record so the next person could work?', 'Chuẩn bị, bàn giao, ghi chép để người tiếp theo làm được'],
+        ['予定に合わせて進め、遅れそうな時は早めに伝えたか', 'Did they keep to the plan and say early when running late?', 'Làm đúng tiến độ, báo sớm khi có thể chậm'],
+        ['「全員の基本」10項目を守ったか', 'Did they follow the 10 basics for everyone?', 'Thực hiện 10 mục "quy định chung"']
+      ],
+      extra: [
+        { from: 3, t: ['等級3以上は、後輩の手本になったか', 'From level 3: were they a good example for juniors?', 'Từ bậc 3: làm gương cho người mới'] },
+        { from: 4, t: ['等級4・5は、後輩の練習を見て、直す点を記録したか', 'Levels 4 and 5: did they watch juniors practise and record what to fix?', 'Bậc 4, 5: xem phụ tóc luyện tập và ghi điểm cần sửa'] }
+      ] }
   ];
   const REVIEW_SCALE = [
     { n: 5, t: ['店のお手本。後輩に教え、良いやり方を店に広げている。めったに付かない。付けるときは根拠を書く', 'A model for the salon: teaches juniors and spreads good ways of working. Rare; write the reason when you give it', 'Là tấm gương của tiệm: hướng dẫn đàn em, lan tỏa cách làm tốt. Điểm rất hiếm, khi chấm phải ghi rõ căn cứ'] },
-    { n: 4, t: ['標準を続けたうえで、頼まれる前に動ける。仕上がりは「練習中の技術」も、見守りがあればできる', 'Keeps the standard and acts before being asked. For results: can do skills still in practice when someone watches', 'Vượt chuẩn: chủ động làm trước khi được nhắc. Với mục kết quả: làm được kỹ thuật đang học khi có người theo dõi'] },
+    { n: 4, t: ['標準を続けたうえで、頼まれる前に動ける。技術面は「練習中の技術」も、見守りがあればできる', 'Keeps the standard and acts before being asked. For technical skills: can do skills still in practice when someone watches', 'Vượt chuẩn: chủ động làm trước khi được nhắc. Với mục kỹ thuật: làm được kỹ thuật đang học khi có người theo dõi'] },
     { n: 3, t: ['今の等級の基準どおりに、1人で安定してできる（標準）', 'Does it alone, steadily, to the standard of their current level (standard)', 'Tự làm ổn định, đúng tiêu chuẩn của bậc hiện tại (đạt chuẩn)'] },
     { n: 2, t: ['ときどき手助けが必要。または、直しが時々ある', 'Sometimes needs help, or sometimes has to redo work', 'Đôi khi cần hỗ trợ, hoặc thỉnh thoảng phải sửa lại'] },
     { n: 1, t: ['手助けがないと、基準どおりにできないことが多い', 'Often cannot meet the standard without help', 'Thường cần người hỗ trợ mới làm đúng tiêu chuẩn'] }
   ];
-  const REVIEW_BASICS = ['「全員の基本」はこの5項目で見る。安全・衛生：手の衛生、掃除。お客様：あいさつ、お客様の情報。連携：Salon Hero、在庫、助け合い。進め方：時間、予約とメッセージ', 'The basics for everyone are checked inside these 5 items. Safety: hand hygiene, cleaning. Guests: greetings, guest information. Teamwork: Salon Hero, stock, helping each other. Work: time, bookings and messages', '"Quy định chung" được chấm trong 5 mục: an toàn (vệ sinh tay, dọn dẹp), khách (chào hỏi, thông tin khách), phối hợp (Salon Hero, tồn kho, giúp đỡ), tiến độ (giờ giấc, trả lời đặt lịch)'];
+  const REVIEW_BASICS = ['「全員の基本」（10項目）は「勤務姿勢」で見る', 'The 10 basics for everyone are checked under "Work attitude"', '"Quy định chung" (10 mục) được chấm ở mục "Thái độ làm việc"'];
   // 平均を出すのに要る項目の数・受験の条件・昇給の段階（給与表のルール。金額はここに書かない）
-  const REVIEW_RULE = { minItems: 4, examAvg: 3.5, examEach: 3, raise: [{ avg: 4.0, steps: 2 }, { avg: 3.0, steps: 1 }] };
+  const REVIEW_RULE = { minItems: 3, examAvg: 3.5, examEach: 3, raise: [{ avg: 4.0, steps: 2 }, { avg: 3.0, steps: 1 }] };
   // 給与表の段階（号俸）は、どの等級も1〜5。段階5より上は基本給を上げず、賞与で報いる。上がる（昇格）と段階1から
   const PAY_STEPS = 5;
 
@@ -218,20 +230,20 @@
     [['試験', 'Test', 'Kiểm tra'], ['「技術の基準」を使い、ケンさんが判定する。不合格なら［　］か月後に受け直せる', 'Ken judges using the skill standards. If you don’t pass, you can retake it after [ ] months', 'Anh Ken đánh giá theo tiêu chuẩn kỹ thuật. Nếu chưa đạt: kiểm tra lại sau [   ] tháng']],
     [['受験の条件', 'Who can take the test', 'Điều kiện dự thi'], ['個人評価で、ケンさんの平均が3.5以上、全項目が3点以上なら、昇格試験を受けられる', 'You can take the test when Ken’s average in the review is 3.5 or more and every item is 3 or more', 'Được dự thi nâng bậc khi anh Ken chấm trung bình từ 3,5 và mọi mục từ 3 điểm']],
     [['等級の見直し', 'Level review', 'Xét bậc'], ['半年に1回、ケンさんが個別面談で等級を見直す（案）', 'Proposal: twice a year, Ken reviews each person’s level in a one-to-one talk', 'Đề xuất: 6 tháng một lần, anh Ken gặp từng người để xem xét bậc.']],
-    [['評価するもの', 'What is reviewed', 'Nội dung đánh giá'], ['個人評価シートの5項目で評価する。店販の売上の金額は、評価にも昇格の条件にも入れない。売上は歩合で反映する（店販は等級3から。担当の売上は等級5）', 'The 5 items of the review sheet. Retail sales amounts are not part of the review or of moving up. Sales count toward commission (retail from level 3; your own sales at level 5)', 'Đánh giá theo 5 mục của phiếu đánh giá cá nhân. Doanh số bán lẻ không tính vào đánh giá và điều kiện nâng bậc. Doanh thu tính vào hoa hồng (bán lẻ từ bậc 3; doanh thu cá nhân ở bậc 5)']],
+    [['評価するもの', 'What is reviewed', 'Nội dung đánh giá'], ['個人評価シートの3項目（技術面、サービス、勤務姿勢）で評価する。店販の売上の金額は、評価にも昇格の条件にも入れない。売上は歩合で反映する（店販は等級3から。担当の売上は等級5）', 'The 3 items of the review sheet (technical skills, guest service, work attitude). Retail sales amounts are not part of the review or of moving up. Sales count toward commission (retail from level 3; your own sales at level 5)', 'Đánh giá theo 3 mục của phiếu đánh giá cá nhân (kỹ thuật, dịch vụ khách hàng, thái độ làm việc). Doanh số bán lẻ không tính vào đánh giá và điều kiện nâng bậc. Doanh thu tính vào hoa hồng (bán lẻ từ bậc 3; doanh thu cá nhân ở bậc 5)']],
     [['中途採用', 'Experienced hires', 'Người có kinh nghiệm'], ['経験年数を参考に、試用期間中の技術の確認で等級を決める', 'The level is set by checking skills during the trial, using years of experience as a guide', 'Xếp bậc theo kiểm tra tay nghề khi thử việc, tham khảo số năm kinh nghiệm']],
     [['早期昇格', 'Moving up early', 'Nâng bậc sớm'], ['試験に合格し、ケンさんが認めれば、期間の前でも昇格できる。年数だけでは昇格しない', 'Pass the test and get Ken’s OK, and you can move up before the time. Years alone never move you up', 'Đạt kiểm tra và được anh Ken đồng ý thì nâng sớm. Không nâng bậc chỉ vì số năm']],
     [['ケンさん', 'Ken', 'Anh Ken'], ['オーナーのため、この等級には入らない', 'As the owner, Ken is not part of these levels', 'Là chủ tiệm, không thuộc bảng cấp bậc này']]
   ];
 
-  // 評価シートの「別の記録」（5項目の点には入れない。歩合に使う）。from＝その等級から記録する
+  // 評価シートの「別の記録」（3項目の点には入れない。歩合に使う）。from＝その等級から記録する
   const REVIEW_RECORDS = [
     { id: 'retail', from: 3, name: ['店販の売上', 'Retail sales', 'Doanh số bán lẻ'] },
     { id: 'requests', from: 5, name: ['指名（人）', 'Requests (guests)', 'Khách chọn đích danh (người)'] },
     { id: 'repeats', from: 5, name: ['再来店（人）', 'Repeat visits (guests)', 'Khách quay lại (người)'] },
     { id: 'own', from: 5, name: ['担当の売上', 'Your own sales', 'Doanh thu cá nhân'] }
   ];
-  const REVIEW_RECORDS_NOTE = ['5項目の点には入れず、別に記録する。等級3以上は店販の売上（歩合に使う）。等級5は指名・再来店・担当の売上も記録する（案）', 'Recorded apart from the 5 items. From level 3: retail sales (used for commission). Level 5 also records requests, repeat visits and own sales (proposal)', 'Ghi riêng ngoài 5 mục. Từ bậc 3: doanh số bán lẻ (tính vào hoa hồng). Bậc 5: ghi riêng thêm khách chọn đích danh, khách quay lại, doanh thu cá nhân (đề xuất)'];
+  const REVIEW_RECORDS_NOTE = ['3項目の点には入れず、別に記録する。等級3以上は店販の売上（歩合に使う）。等級5は指名・再来店・担当の売上も記録する（案）', 'Recorded apart from the 3 items. From level 3: retail sales (used for commission). Level 5 also records requests, repeat visits and own sales (proposal)', 'Ghi riêng ngoài 3 mục. Từ bậc 3: doanh số bán lẻ (tính vào hoa hồng). Bậc 5: ghi riêng thêm khách chọn đích danh, khách quay lại, doanh thu cá nhân (đề xuất)'];
 
   const TOP = LEVELS.length;
   // 項目の版。STEPS の項目を足す・消す・並べ替えたら、1つ上げる（前に出した本人コードを「古い」と見分けるため。tests が見張る）

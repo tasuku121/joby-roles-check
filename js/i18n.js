@@ -14,7 +14,7 @@
     'tab.eval': ['評価シート', 'Review', 'Đánh giá'],
 
     'rv.title': ['半期の評価シート', 'Half-year review sheet', 'Phiếu đánh giá 6 tháng'],
-    'rv.lead': ['スタッフを選んで、5つの項目に点をつけます。3点が標準です。見る機会が無かった項目は空のままにします。', 'Choose a staff member and score the 5 items. 3 is the standard. Leave an item empty if you had no chance to see it.', 'Chọn nhân viên và chấm 5 mục. 3 điểm là đạt chuẩn. Để trống nếu chưa có dịp quan sát.'],
+    'rv.lead': ['スタッフを選んで、3つの項目に点をつけます。3点が標準です。見る機会が無かった項目は空のままにします。', 'Choose a staff member and score the 3 items. 3 is the standard. Leave an item empty if you had no chance to see it.', 'Chọn nhân viên và chấm 3 mục. 3 điểm là đạt chuẩn. Để trống nếu chưa có dịp quan sát.'],
     'rv.period': ['対象の期', 'Period', 'Kỳ đánh giá'],
     'rv.periodV': ['{y}年 {h}', '{y}, {h}', 'Năm {y}, {h}'],
     'rv.h1': ['前期（1〜6月）', 'first half (Jan–Jun)', 'nửa đầu (T1–T6)'],
@@ -30,7 +30,7 @@
     'rv.result': ['結果', 'Result', 'Kết quả'],
     'rv.kenAvgV': ['ケンさんの平均：{a}（{c}項目）', 'Ken’s average: {a} ({c} items)', 'Trung bình của anh Ken: {a} ({c} mục)'],
     'rv.selfAvgV': ['本人の平均：{a}（{c}項目）', 'Self average: {a} ({c} items)', 'Trung bình tự chấm: {a} ({c} mục)'],
-    'rv.needMore': ['ケンさんの点を{n}項目以上つけると、平均が出ます（今は{c}項目）。', 'Give Ken’s score for {n} or more items to see the average (now {c}).', 'Anh Ken chấm từ {n} mục trở lên thì có điểm trung bình (hiện có {c} mục).'],
+    'rv.needMore': ['ケンさんの点を{n}項目すべてつけると、平均が出ます（今は{c}項目）。', 'Give Ken’s score for all {n} items to see the average (now {c}).', 'Anh Ken chấm đủ {n} mục thì có điểm trung bình (hiện có {c} mục).'],
     'rv.examOk': ['昇格試験を受けられます（平均3.5以上、全項目3点以上）。', 'Can take the promotion test (average 3.5+, every item 3+).', 'Được dự thi nâng bậc (trung bình từ 3,5, mọi mục từ 3 điểm).'],
     'rv.examNg': ['まだ昇格試験の条件に届いていません（平均3.5以上、全項目3点以上）。', 'Not yet eligible for the promotion test (average 3.5+, every item 3+).', 'Chưa đủ điều kiện dự thi nâng bậc (trung bình từ 3,5, mọi mục từ 3 điểm).'],
     'rv.raise2': ['給与表のルールでは、段階を2つ上げます（平均4.0以上）。', 'Pay table rule: up 2 steps (average 4.0+).', 'Theo bảng lương: tăng 2 mức (trung bình từ 4,0).'],
@@ -81,7 +81,7 @@
     'ladder.common': ['どの段でも共通の条件', 'Conditions for every level', 'Điều kiện chung cho mọi bậc'],
     'ladder.resp': ['責任', 'Responsibilities', 'Trách nhiệm'],
     'ladder.basics': ['全員の基本', 'Basics for everyone', 'Quy định chung'],
-    'ladder.basicsLead': ['等級に関係なく、全員がする。半期評価の5項目の中で見る', 'Everyone does these, whatever the level. They are checked inside the 5 review items', 'Mọi bậc đều phải làm. Được chấm trong 5 mục đánh giá nửa năm'],
+    'ladder.basicsLead': ['等級に関係なく、全員がする。半期評価の「勤務姿勢」で見る', 'Everyone does these, whatever the level. They are checked under "Work attitude" in the review', 'Mọi bậc đều phải làm. Được chấm ở mục "Thái độ làm việc" trong đánh giá nửa năm'],
     'ladder.rules': ['運用のルール', 'How the rules work', 'Quy tắc áp dụng'],
 
     'lock.title': ['ロックされています', 'Locked', 'Đã khóa'],

@@ -22,7 +22,7 @@
   }
 
   // ---------- 半期の評価シート ----------
-  // review = { period:'2026-2'（年-前期1/後期2）, level, date, tasks, items:{ finish:{ self, ken, why }, ... }, note }
+  // review = { period:'2026-2'（年-前期1/後期2）, level, date, tasks, items:{ tech:{ self, ken, why }, ... }, note }
   // 点は 1〜5 か null（見る機会が無かった）。給与の金額は持たない
   const periodRe = /^\d{4}-[12]$/;
   const LIM = { tasks: 400, why: 200, note: 1500 };
@@ -302,10 +302,10 @@
       r.date = b; return r;
     };
     const p = periodOf(b);
-    fill(staff[1], p, [4, 4, 3, 4, 3], [3, 4, 3, 3, 3], ['Treatment OK', '', 'Product talk: practice']).tasks = 'Shampoo, treatment';
-    fill(staff[2], prevPeriod(p), [3, 3, 3, null, 2], [4, 3, 3, null, 3], ['', '', '', '', 'Late twice']);
+    fill(staff[1], p, [4, 4, 3], [3, 4, 3], ['Treatment OK', 'Product talk: practice']).tasks = 'Shampoo, treatment';
+    fill(staff[2], prevPeriod(p), [3, 3, 2], [4, 3, 3], ['', '', 'Late twice']);
     // E（等級5）：点とは別の記録の見本
-    Object.assign(fill(staff[4], p, [4, 4, 4, 4, 3], [4, 4, 4, 3, 3], []).rec, { retail: 2400000, requests: 18, repeats: 25, own: 36000000 });
+    Object.assign(fill(staff[4], p, [4, 4, 3], [4, 4, 3], []).rec, { retail: 2400000, requests: 18, repeats: 25, own: 36000000 });
     return { v: 1, staff };
   }
 

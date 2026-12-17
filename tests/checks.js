@@ -242,8 +242,8 @@
       const st = { v: 1, staff: [M.newStaff({ name: 'Staff D', level: 1, since: '2026-06-01' })] };
       M.setPassed(st.staff[0], 's1-shampoo', true, '2026-12-01');
       const r = M.reviewFor(st.staff[0], '2026-2', true);
-      ['finish', 'safety', 'guest', 'team'].forEach(k => M.setReview(r, k, 'ken', '4'));
-      M.setReview(r, 'finish', 'why', 'Rinse OK');
+      ['tech', 'service', 'attitude'].forEach(k => M.setReview(r, k, 'ken', '4'));
+      M.setReview(r, 'tech', 'why', 'Rinse OK');
       for (const lang of I.LANGS) {
         const bytes = X.writeXlsx(M.exportSheets(st, lang, (k, v) => I.t(lang, k, v)));
         eq([bytes[0], bytes[1]], [0x50, 0x4b], 'ZIP でない');
@@ -252,37 +252,40 @@
         const flat = JSON.stringify(book);
         ok(flat.includes(L.LEVELS[4].name[I.LANGS.indexOf(lang)]), lang + ' 役職名');
         ok(flat.includes('Staff D'), lang + ' 名前');
-        ok(flat.includes('Rinse OK') && flat.includes(L.REVIEW_ITEMS[4].name[I.LANGS.indexOf(lang)]), lang + ' 評価');
+        ok(flat.includes('Rinse OK') && flat.includes(L.REVIEW_ITEMS[2].name[I.LANGS.indexOf(lang)]), lang + ' 評価');
       }
     });
 
-    // 5b. 半期の評価シート（スプレッドシート「個人評価」案11 と同じ決まり）
-    test('評価シート：5項目・点の説明・言葉が3言語ある', () => {
-      eq(L.REVIEW_ITEMS.map(i => i.id), ['finish', 'safety', 'guest', 'team', 'pace']);
-      for (const it of L.REVIEW_ITEMS) { ok(full3(it.name) && full3(it.point), it.id); if (it.from3) ok(full3(it.from3), it.id); }
+    // 5b. 半期の評価シート（スプレッドシート「個人評価」案12 と同じ決まり）
+    test('評価シート：3項目（技術面・サービス・勤務姿勢）・見るポイント・言葉が3言語ある', () => {
+      eq(L.REVIEW_ITEMS.map(i => i.id), ['tech', 'service', 'attitude']);
+      for (const it of L.REVIEW_ITEMS) { ok(full3(it.name) && it.point.length && it.point.every(full3), it.id); for (const e of it.extra || []) ok(full3(e.t) && e.from >= 1, it.id); }
       eq(L.REVIEW_SCALE.map(x => x.n), [5, 4, 3, 2, 1]); L.REVIEW_SCALE.forEach(x => ok(full3(x.t))); ok(full3(L.REVIEW_BASICS));
-      ok(L.REVIEW_ITEMS.find(i => i.id === 'guest').from3[0].includes('商品'), '等級3以上は商品の説明・提案も見る');
+      const ex = id => L.REVIEW_ITEMS.find(i => i.id === id).extra;
+      ok(ex('service')[0].from === 3 && ex('service')[0].t[0].includes('商品'), '等級3以上は商品の説明・提案も見る');
+      ok(ex('attitude').some(e => e.from === 3 && e.t[0].includes('手本')) && ex('attitude').some(e => e.from === 4 && e.t[0].includes('練習')), '後輩の手本（3〜）・指導（4〜）');
+      ok(L.REVIEW_ITEMS[0].point.some(p => p[0].includes('安全')) && L.REVIEW_ITEMS[2].point.some(p => p[0].includes('全員の基本')), '安全は技術面・全員の基本は勤務姿勢');
+      ok(/r\.level >= e\.from/.test(ctx.src['js/app.js']), '画面：等級で足して見せる');
     });
-    test('評価シート：平均は4項目以上で小数1桁・受験の条件・昇給の段階', () => {
+    test('評価シート：平均は3項目すべてで小数1桁・受験の条件・昇給の段階', () => {
       const r = M.newReview('2026-2', 3); const set = (v, who) => L.REVIEW_ITEMS.forEach((it, i) => M.setReview(r, it.id, who || 'ken', v[i] === null ? '' : String(v[i])));
-      set([4, 4, 3, null, null]); let x = M.reviewResult(r); eq([x.ken, x.kenCount, x.examOk, x.raise], [null, 3, false, null], '3項目では出さない');
-      set([4, 4, 3, 3, null]); x = M.reviewResult(r); eq([x.ken, x.examOk, x.raise], [3.5, true, 1], '3.5・全部3以上');
-      set([5, 5, 5, 2, 5]); x = M.reviewResult(r); eq([x.ken, x.examOk, x.raise], [4.4, false, 2], '2点があると受けられない');
-      set([3, 3, 3, 3, 4]); x = M.reviewResult(r); eq([x.ken, x.examOk, x.raise], [3.2, false, 1]);
-      set([2, 3, 3, 3, 3]); x = M.reviewResult(r); eq([x.ken, x.raise], [2.8, 0]);
-      set([4, 4, 4, 4, 3]); x = M.reviewResult(r); eq([x.ken, x.raise], [3.8, 1]);
-      set([4, 4, 4, 4, 4]); x = M.reviewResult(r); eq([x.ken, x.raise], [4, 2]);
-      set([1, 1, 1, 1, null], 'self'); x = M.reviewResult(r); eq([x.self, x.ken], [1, 4], '本人の点はケンさんの点と別');
+      set([4, 4, null]); let x = M.reviewResult(r); eq([x.ken, x.kenCount, x.examOk, x.raise], [null, 2, false, null], '2項目では出さない');
+      set([4, 4, 3]); x = M.reviewResult(r); eq([x.ken, x.examOk, x.raise], [3.7, true, 1], '3.7・全部3以上で受けられる');
+      set([4, 3, 3]); x = M.reviewResult(r); eq([x.ken, x.examOk, x.raise], [3.3, false, 1], '3.3では受けられない');
+      set([5, 5, 2]); x = M.reviewResult(r); eq([x.ken, x.examOk, x.raise], [4, false, 2], '2点があると受けられない');
+      set([3, 3, 2]); x = M.reviewResult(r); eq([x.ken, x.raise], [2.7, 0]);
+      set([4, 4, 4]); x = M.reviewResult(r); eq([x.ken, x.examOk, x.raise], [4, true, 2]);
+      set([1, 1, null], 'self'); x = M.reviewResult(r); eq([x.self, x.ken], [null, 4], '本人の点はケンさんの点と別');
     });
     test('評価シート：おかしな値は入らない・壊れた記録も読み込める・期は1つずつ', () => {
       const r = M.newReview('2026-1', 2);
-      ok(!M.setReview(r, 'bad', 'ken', '3') && !M.setReview(r, 'finish', 'x', '3'), '無い欄');
-      ['0', '6', '3.5', 'a', ''].forEach(v => { M.setReview(r, 'finish', 'ken', v); eq(r.items.finish.ken, null, v); });
+      ok(!M.setReview(r, 'bad', 'ken', '3') && !M.setReview(r, 'tech', 'x', '3'), '無い欄');
+      ['0', '6', '3.5', 'a', ''].forEach(v => { M.setReview(r, 'tech', 'ken', v); eq(r.items.tech.ken, null, v); });
       M.setReview(r, 'note', null, 'x'.repeat(5000)); eq(r.note.length, 1500);
       eq([M.periodOf('2026-06-30'), M.periodOf('2026-07-01'), M.prevPeriod('2026-1'), M.prevPeriod('2026-2')], ['2026-1', '2026-2', '2025-2', '2026-1']);
-      const n = M.normalize({ staff: [{ name: 'Staff R', level: 3, reviews: [{ period: '2026-2', items: { finish: { ken: 9, self: 3, why: 7 } } }, { period: '2026-2' }, { period: '2026-x' }, null, { period: '2025-2', tasks: 'T' }] }] });
+      const n = M.normalize({ staff: [{ name: 'Staff R', level: 3, reviews: [{ period: '2026-2', items: { tech: { ken: 9, self: 3, why: 7 }, finish: { ken: 4 } } }, { period: '2026-2' }, { period: '2026-x' }, null, { period: '2025-2', tasks: 'T' }] }] });
       const rv = n.staff[0].reviews; eq(rv.map(x => x.period), ['2026-2', '2025-2'], '同じ期は1つ・新しい順');
-      eq(rv[0].items.finish, { self: 3, ken: null, why: '7' }); eq(rv[0].items.pace, { self: null, ken: null, why: '' });
+      eq(rv[0].items.tech, { self: 3, ken: null, why: '7' }); eq(rv[0].items.attitude, { self: null, ken: null, why: '' }); ok(!('finish' in rv[0].items), '前の5項目の欄は残さない');
       const s = M.newStaff({ name: 'Staff S', level: 2 }); ok(M.reviewFor(s, '2026-2', false) === null && s.reviews.length === 0, '開いただけでは作らない');
       M.reviewFor(s, '2026-2', true); M.reviewFor(s, '2026-2', true); eq(s.reviews.length, 1);
     });

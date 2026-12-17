@@ -284,7 +284,7 @@
       <details class="small rvscale"><summary>${t('rv.scale')}</summary><ul>${L.REVIEW_SCALE.map(x => `<li><b>${x.n}</b>　${esc(tx(x.t))}</li>`).join('')}</ul><p>${esc(tx(L.REVIEW_BASICS))}</p><ul>${L.BASICS.map(b => `<li><b>${esc(tx(b[0]))}</b>　${esc(tx(b[1]))}</li>`).join('')}</ul></details>`;
     for (const it of L.REVIEW_ITEMS) {
       h += `<fieldset class="rvitem"><legend>${esc(tx(it.name))}</legend>
-        <p class="small">${esc(tx(it.point))}${it.from3 && r.level >= 3 ? `<br><b>${esc(tx(it.from3))}</b>` : ''}</p>
+        <ul class="small rvpoint">${it.point.map(p => `<li>${esc(tx(p))}</li>`).join('')}${(it.extra || []).filter(e => r.level >= e.from).map(e => `<li><b>${esc(tx(e.t))}</b></li>`).join('')}</ul>
         <div class="rvscores"><label>${t('rv.self')}${sel(it.id, 'self')}</label><label>${t('rv.ken')}${sel(it.id, 'ken')}</label></div>
         <label class="rvwhy">${t('rv.why')}<input data-rv="${it.id}" data-f="why" maxlength="200" autocomplete="off" value="${esc(r.items[it.id].why)}"></label></fieldset>`;
     }

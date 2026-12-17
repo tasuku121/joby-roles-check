@@ -161,3 +161,4 @@ details summary { cursor: pointer; color: var(--warn); font-weight: 700; margin-
 .rules dd { margin: 2px 0 0 0; }
 .rvrec label { display: block; margin: 6px 0; }
 .rvrec input { display: block; width: 100%; max-width: 240px; }
+.rvpoint { margin: 4px 0 6px; padding-left: 18px; }
